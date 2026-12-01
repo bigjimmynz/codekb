@@ -24,6 +24,10 @@ infrastructure together.
   maintainer actions map to the Edit policies and Manage permissions repository
   permissions. The Clone dialog URL and the short `/{org}/_git/{repo}` form are
   both accepted. Azure DevOps Server and SSH URLs are not supported.
+- The CDK deploy passes `CODEKB_GIT_CREDENTIALS_PROVIDERS` and
+  `CODEKB_ALLOWED_GIT_HOSTS` from the deploy shell to the service, so a CDK
+  deployment can enable providers other than GitHub.
+  `CODEKB_ALLOWED_GIT_HOSTS` replaces the stage profile's Git host allowlist.
 
 ### Fixed
 
