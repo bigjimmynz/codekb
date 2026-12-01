@@ -369,3 +369,68 @@ def test_second_read_is_a_cache_hit_with_one_listing_and_no_store_reads():
         repo_access.can_read(ctx, PRIVATE)  # hit → no listing, no store read
         assert list_mock.call_count == 1
         assert store.state_calls == 1  # single store read, only on the miss
+
+
+# ── recheck_denied (create path) ────────────────────────────────────────────
+
+OTHER_PRIVATE = {"git_url": "https://github.com/o/other.git", "visibility": "private"}
+
+
+def test_recheck_denied_relists_when_the_cached_listing_predates_the_repo():
+    # The cached listing was taken before o/r existed. A plain read stays
+    # cache-only and denies; the create path asks the provider again, and the
+    # fresh listing replaces the cached one.
+    with gate(listed={"github.com/o/other": READ_PERM}) as (_, list_mock):
+        ctx = _ctx()
+        repo_access.can_read(ctx, OTHER_PRIVATE)  # caches the old listing
+        list_mock.return_value = {"github.com/o/other": READ_PERM, "github.com/o/r": READ_PERM}
+
+        with pytest.raises(ReadDenied):
+            repo_access.can_read(ctx, PRIVATE)
+        assert list_mock.call_count == 1
+
+        repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert list_mock.call_count == 2
+
+        repo_access.can_read(ctx, PRIVATE)  # now a cache hit that allows
+        assert list_mock.call_count == 2
+
+
+def test_recheck_denied_still_denies_when_the_fresh_listing_lacks_the_repo():
+    with gate(listed={"github.com/o/other": READ_PERM}) as (_, list_mock):
+        ctx = _ctx()
+        repo_access.can_read(ctx, OTHER_PRIVATE)
+        with pytest.raises(ReadDenied):
+            repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert list_mock.call_count == 2
+
+
+def test_recheck_denied_lists_once_on_a_cold_cache():
+    # A miss already asks the provider, so there is no second listing.
+    with gate(listed={}) as (_, list_mock):
+        with pytest.raises(ReadDenied):
+            repo_access.can_read(_ctx(), PRIVATE, recheck_denied=True)
+        assert list_mock.call_count == 1
+
+
+def test_recheck_denied_keeps_a_cached_allow_without_a_provider_call():
+    with gate(listed={"github.com/o/r": READ_PERM}) as (store, list_mock):
+        ctx = _ctx()
+        repo_access.can_read(ctx, PRIVATE)
+        repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert list_mock.call_count == 1
+        assert store.state_calls == 1
+
+
+def test_recheck_denied_rereads_the_store_after_a_cached_no_token():
+    # A token saved on another container leaves this one's negative cache
+    # stale; the recheck reads the store again and finds it.
+    store = FakeStore(token=None)
+    with gate(store=store, listed={"github.com/o/r": READ_PERM}) as (_, list_mock):
+        ctx = _ctx()
+        with pytest.raises(ReadDenied):
+            repo_access.can_read(ctx, PRIVATE)
+        store._token = "tok"
+        repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert store.state_calls == 2
+        assert list_mock.call_count == 1

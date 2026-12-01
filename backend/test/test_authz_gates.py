@@ -93,6 +93,20 @@ def test_gate_repo_read_public_passes_and_returns_visibility():
         assert gate_repo_read(_req(), GIT_URL) == "public"
 
 
+def test_gate_repo_read_rechecks_a_cached_denial():
+    # Create asks the provider again before denying, so a repo created or
+    # granted after the cached listing can still be added.
+    with (
+        patch("src.api.gates.require_authorization", return_value=True),
+        patch("src.api.gates.validate_git_url", side_effect=lambda u: u),
+        patch("src.api.gates.current_auth_context", return_value=_ctx()),
+        patch("src.api.gates.lookup_repo_visibility", return_value="private"),
+        patch("src.api.gates.repo_access.can_read") as can_read,
+    ):
+        gate_repo_read(_req(), GIT_URL)
+    assert can_read.call_args.kwargs == {"recheck_denied": True}
+
+
 def test_gate_repo_read_denied_maps_to_repo_read_denied():
     with (
         patch("src.api.gates.require_authorization", return_value=True),
