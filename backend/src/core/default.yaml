@@ -200,7 +200,7 @@ storage:
 # credential can be saved or read.
 gitcreds:
   # Enabled providers (env CODEKB_GIT_CREDENTIALS_PROVIDERS): any combination of
-  # github, gitlab, bitbucket, or "NONE" for public repositories only.
+  # github, gitlab, bitbucket, azure_devops, or "NONE" for public repositories only.
   providers: "github"
   # Seconds allowed for one provider identity call.
   http_timeout: 10.0
@@ -212,6 +212,10 @@ gitcreds:
   github_custom_host: ""     # env CODEKB_GITHUB_CUSTOM_HOST
   gitlab_custom_host: ""     # env CODEKB_GITLAB_CUSTOM_HOST
   bitbucket_custom_host: ""  # env CODEKB_BITBUCKET_CUSTOM_HOST
+  # Azure DevOps organization (the name after https://dev.azure.com/). Required
+  # when azure_devops is enabled: only repositories in this organization can be
+  # analyzed, and tokens are org-scoped PATs that are never sent outside it.
+  azure_devops_organization: ""  # env CODEKB_AZURE_DEVOPS_ORGANIZATION
 
 # Authentication: require every /api and /mcp request to carry a verified
 # identity. On by default (fail-closed). The canonical override is

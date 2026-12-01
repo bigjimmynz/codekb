@@ -62,7 +62,7 @@ flowchart LR
     dev([Developer])
     agent([AI coding agent<br/>e.g. Kiro · Claude Code])
     agentllm([Agent's LLM])
-    git([Git host<br/>GitHub · GitLab · Bitbucket])
+    git([Git host<br/>GitHub · GitLab · Bitbucket · Azure DevOps])
 
     subgraph container["CodeKB container (your machine or your AWS account)"]
         ui[Web UI<br/>search · Agent Hopper]

@@ -105,9 +105,11 @@ calls to:
   logs there. A cross-region inference profile (for example `us.`) can serve a
   request from another region in the same geography.
 - The Git hosts in `CODEKB_ALLOWED_GIT_HOSTS`, to clone.
-- The Git provider's API (`api.github.com`, `gitlab.com`, `api.bitbucket.org`, or
-  your `CODEKB_*_CUSTOM_HOST`), to check repository visibility and permissions and
-  to validate saved tokens.
+- The Git provider's API (`api.github.com`, `gitlab.com`, `api.bitbucket.org`,
+  `dev.azure.com`, or your `CODEKB_*_CUSTOM_HOST`), to check repository visibility
+  and permissions and to validate saved tokens. Azure DevOps calls and the git
+  auth header stay inside `CODEKB_AZURE_DEVOPS_ORGANIZATION`, so a token is never
+  sent to another organization on `dev.azure.com`.
 - An OTLP endpoint, if you configure one.
 
 A hostname that resolves to a private or loopback address needs

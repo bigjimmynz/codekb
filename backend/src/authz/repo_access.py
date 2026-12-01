@@ -91,6 +91,8 @@ def _map_level(provider_id: str, native_perm: Any) -> str:
         return ladder.gitlab_level(native_perm)
     if provider_id == "bitbucket":
         return ladder.bitbucket_level(native_perm)
+    if provider_id == "azure_devops":
+        return ladder.azure_devops_level(native_perm)
     return ladder.NONE
 
 

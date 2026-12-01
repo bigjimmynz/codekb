@@ -354,7 +354,7 @@ export default function Documentation() {
           OAuth-protected MCP endpoint.
         </FeatureCard>
         <FeatureCard themeKey="repo" icon="key" title="Private repository access">
-          Save a per-provider access token (GitHub, GitLab, or Bitbucket) to clone private repos,
+          Save a per-provider access token (GitHub, GitLab, Bitbucket, or Azure DevOps) to clone private repos,
           encrypted and scoped to you.
         </FeatureCard>
         <FeatureCard themeKey="settings" icon="settings" title="Settings and infrastructure status">
@@ -397,8 +397,8 @@ export default function Documentation() {
             <Box variant="h4">Accessing private repositories</Box>
             <Box variant="p" color="text-body-secondary">
               Private-repo ingestion is separate from sign-in and does not use an OAuth app flow. You save
-              a personal access token for your Git provider (GitHub by default; GitLab and Bitbucket when
-              your deployment enables them). The token is stored encrypted, is never shown back to you,
+              a personal access token for your Git provider (GitHub by default; GitLab, Bitbucket and
+              Azure DevOps when your deployment enables them). The token is stored encrypted, is never shown back to you,
               and is scoped to your account.
             </Box>
           </div>
