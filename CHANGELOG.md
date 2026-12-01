@@ -17,12 +17,12 @@ infrastructure together.
 
 - Azure DevOps Services as a git credentials provider (`azure_devops`). Users
   save an organization-scoped personal access token on the Git credentials page,
-  as for GitHub. Each deployment is pinned to one organization
-  (`CODEKB_AZURE_DEVOPS_ORGANIZATION`); visibility is read from the project, and
+  as for GitHub, and enter the organization the token is for. The token is only
+  sent to that organization. Visibility is read from the project, and
   maintainer actions map to the Edit policies and Manage permissions repository
-  permissions. The CDK deploy passes `CODEKB_GIT_CREDENTIALS_PROVIDERS`,
-  `CODEKB_AZURE_DEVOPS_ORGANIZATION` and `CODEKB_ALLOWED_GIT_HOSTS` from the
-  deploy shell. Azure DevOps Server and SSH URLs are not supported.
+  permissions. The CDK deploy passes `CODEKB_GIT_CREDENTIALS_PROVIDERS` and
+  `CODEKB_ALLOWED_GIT_HOSTS` from the deploy shell. Azure DevOps Server and SSH
+  URLs are not supported.
 - The C# parser indexes more of the language: enum members (as constants),
   delegates (as interfaces), and a positional record's parameters (as member
   variables), so these symbols appear in the catalog alongside the rest.

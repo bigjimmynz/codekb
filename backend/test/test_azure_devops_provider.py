@@ -1,5 +1,6 @@
 """Azure DevOps provider: token validation, visibility, permission listing,
-organization pinning, and the clone-path pieces (URL clean-up, header scope).
+the per-user organization saved with the token, and the clone-path pieces
+(URL clean-up, header scope).
 
 The Azure DevOps behaviours these tests pin down were observed against a real
 organization: an anonymous API call for a private project answers 401 (with
@@ -18,7 +19,6 @@ import pytest
 
 from src.authz import ladder
 from src.authz.repo_access import _map_level
-from src.core.logging_utils import ConfigurationError
 from src.gitcreds import providers
 from src.gitcreds.providers import (
     AzureDevOpsProvider,
@@ -54,7 +54,7 @@ class _Resp:
 
 @contextmanager
 def _config(**overrides):
-    base = {"gitcreds.http_timeout": 10.0, "gitcreds.azure_devops_organization": ORG}
+    base = {"gitcreds.http_timeout": 10.0}
     base.update(overrides)
     with patch(
         "src.gitcreds.providers.get_config",
@@ -90,37 +90,36 @@ def test_matches_dev_azure_com_only():
 
 
 def test_owns_repo_compares_organization_case_insensitively():
-    with _config():
-        p = AzureDevOpsProvider()
-        assert p.owns_repo("https://dev.azure.com/Contoso/mgmt/_git/infra")
-        assert not p.owns_repo("https://dev.azure.com/fabrikam/mgmt/_git/infra")
-    with _config(**{"gitcreds.azure_devops_organization": ""}):
-        assert not AzureDevOpsProvider().owns_repo(REPO_URL)
+    p = AzureDevOpsProvider()
+    assert p.owns_repo("https://dev.azure.com/Contoso/mgmt/_git/infra", ORG)
+    assert not p.owns_repo("https://dev.azure.com/fabrikam/mgmt/_git/infra", ORG)
+    assert not p.owns_repo(REPO_URL, None)  # saved without an organization
 
 
-def test_saved_token_only_matches_repos_in_the_organization():
-    with _config():
-        assert saved_token_matches_repo("azure_devops", None, REPO_URL)
-        assert not saved_token_matches_repo(
-            "azure_devops", None, "https://dev.azure.com/fabrikam/mgmt/_git/infra"
-        )
-        # Other providers keep the host-only rule.
-        assert saved_token_matches_repo("github", None, "https://github.com/o/r.git")
+def test_saved_token_only_matches_repos_in_the_saved_organization():
+    assert saved_token_matches_repo("azure_devops", None, REPO_URL, ORG)
+    assert not saved_token_matches_repo(
+        "azure_devops", None, "https://dev.azure.com/fabrikam/mgmt/_git/infra", ORG
+    )
+    assert not saved_token_matches_repo("azure_devops", None, REPO_URL, None)
+    # Other providers keep the host-only rule.
+    assert saved_token_matches_repo("github", None, "https://github.com/o/r.git")
 
 
-def test_validate_provider_config_requires_an_organization():
-    with _config(**{"gitcreds.providers": "github azure_devops", "gitcreds.azure_devops_organization": ""}):
-        with pytest.raises(ConfigurationError, match="CODEKB_AZURE_DEVOPS_ORGANIZATION"):
-            validate_provider_config()
+@pytest.mark.parametrize("value", ["contoso", "  Contoso-2  "])
+def test_normalize_organization_accepts_a_name(value):
+    assert AzureDevOpsProvider.normalize_organization(value) == value.strip()
 
 
-def test_validate_provider_config_rejects_a_malformed_organization():
-    with _config(**{"gitcreds.providers": "azure_devops", "gitcreds.azure_devops_organization": "a/b"}):
-        with pytest.raises(ConfigurationError, match="organization name"):
-            validate_provider_config()
+@pytest.mark.parametrize(
+    "value", [None, "", "a/b", "https://dev.azure.com/contoso", "-lead", "a b", "org?x=1"]
+)
+def test_normalize_organization_rejects_anything_else(value):
+    with pytest.raises(ValueError, match="organization name"):
+        AzureDevOpsProvider.normalize_organization(value)
 
 
-def test_validate_provider_config_accepts_a_configured_organization():
+def test_enabling_azure_devops_needs_no_deployment_setting():
     with _config(**{"gitcreds.providers": "github,azure_devops"}):
         validate_provider_config()
 
@@ -137,7 +136,8 @@ def test_validate_token_returns_display_name_and_sends_org_scoped_basic_auth():
     }
     with _config():
         with patch("httpx.get", return_value=_Resp(200, body)) as get:
-            assert AzureDevOpsProvider().validate_token("tok") == {"username": "Jimmy Morgan"}
+            identity = AzureDevOpsProvider().validate_token("tok", organization=ORG)
+            assert identity == {"username": "Jimmy Morgan"}
     assert _call_url(get) == f"https://dev.azure.com/{ORG}/_apis/connectionData"
     headers = get.call_args.kwargs["headers"]
     assert headers["Authorization"] == _basic("tok")
@@ -155,7 +155,7 @@ def test_validate_token_rejects_the_anonymous_identity():
     with _config():
         with patch("httpx.get", return_value=_Resp(200, body)):
             with pytest.raises(TokenInvalid):
-                AzureDevOpsProvider().validate_token("bad")
+                AzureDevOpsProvider().validate_token("bad", organization=ORG)
 
 
 @pytest.mark.parametrize("status", [401, 403])
@@ -163,29 +163,30 @@ def test_validate_token_auth_failure_is_token_invalid(status):
     with _config():
         with patch("httpx.get", return_value=_Resp(status)):
             with pytest.raises(TokenInvalid):
-                AzureDevOpsProvider().validate_token("tok")
+                AzureDevOpsProvider().validate_token("tok", organization=ORG)
 
 
 def test_validate_token_server_error_is_provider_error():
     with _config():
         with patch("httpx.get", return_value=_Resp(503)):
             with pytest.raises(ProviderError) as ei:
-                AzureDevOpsProvider().validate_token("tok")
+                AzureDevOpsProvider().validate_token("tok", organization=ORG)
     assert not isinstance(ei.value, TokenInvalid)
 
 
-def test_validate_token_without_organization_makes_no_call():
-    with _config(**{"gitcreds.azure_devops_organization": ""}):
+@pytest.mark.parametrize("organization", [None, "", "a/b"])
+def test_validate_token_without_a_valid_organization_makes_no_call(organization):
+    with _config():
         with patch("httpx.get") as get:
-            with pytest.raises(ProviderError, match="CODEKB_AZURE_DEVOPS_ORGANIZATION"):
-                AzureDevOpsProvider().validate_token("tok")
+            with pytest.raises(ProviderError, match="organization name"):
+                AzureDevOpsProvider().validate_token("tok", organization=organization)
         get.assert_not_called()
 
 
 def test_validate_token_rejects_a_custom_host():
     with _config():
         with pytest.raises(ProviderError):
-            AzureDevOpsProvider().validate_token("tok", host="tfs.example.com")
+            AzureDevOpsProvider().validate_token("tok", host="tfs.example.com", organization=ORG)
 
 
 def test_git_auth_header_is_basic_with_empty_user():
@@ -238,12 +239,11 @@ def test_percent_encoded_project_name_is_kept_encoded():
     assert _call_url(get).endswith("/_apis/projects/My%20Project?api-version=7.1")
 
 
-def test_repo_in_another_organization_fails_without_a_call():
+def test_visibility_is_read_from_the_repos_own_organization():
     with _config():
-        with patch("httpx.get") as get:
-            with pytest.raises(VisibilityError, match="organization 'contoso'"):
-                get_visibility("https://dev.azure.com/fabrikam/mgmt/_git/infra", "tok")
-        get.assert_not_called()
+        with patch("httpx.get", return_value=_Resp(200, {"visibility": "private"})) as get:
+            get_visibility("https://dev.azure.com/fabrikam/mgmt/_git/infra")
+    assert _call_url(get) == "https://dev.azure.com/fabrikam/_apis/projects/mgmt?api-version=7.1"
 
 
 @pytest.mark.parametrize(
@@ -252,6 +252,7 @@ def test_repo_in_another_organization_fails_without_a_call():
         f"https://dev.azure.com/{ORG}/mgmt",
         f"https://dev.azure.com/{ORG}/mgmt/_build/infra",
         f"https://dev.azure.com/{ORG}/mgmt/_git/infra/extra",
+        "https://dev.azure.com/con%2Ftoso/mgmt/_git/infra",  # not an organization name
     ],
 )
 def test_non_repo_urls_fail_without_a_call(url):
@@ -260,12 +261,6 @@ def test_non_repo_urls_fail_without_a_call(url):
             with pytest.raises(VisibilityError):
                 get_visibility(url, "tok")
         get.assert_not_called()
-
-
-def test_unconfigured_organization_names_the_setting():
-    with _config(**{"gitcreds.azure_devops_organization": ""}):
-        with pytest.raises(VisibilityError, match="CODEKB_AZURE_DEVOPS_ORGANIZATION"):
-            get_visibility(REPO_URL)
 
 
 # ── permission listing ───────────────────────────────────────────────────────
@@ -323,10 +318,11 @@ def test_lists_repos_with_keys_from_remote_url_and_maps_levels():
         "repoV2/p1/r2": {2},  # read only
     }
     with _config():
-        with patch("httpx.get", side_effect=_fake_get()), patch(
-            "httpx.post", side_effect=_fake_post(granted)
+        with (
+            patch("httpx.get", side_effect=_fake_get()),
+            patch("httpx.post", side_effect=_fake_post(granted)),
         ):
-            repos = list_accessible_repos("azure_devops", "tok")
+            repos = list_accessible_repos("azure_devops", "tok", organization=ORG)
     infra = f"dev.azure.com/{ORG}/mgmt/_git/infra"
     docs = f"dev.azure.com/{ORG}/mgmt/_git/docs"
     assert set(repos) == {infra, docs}  # userinfo dropped, lowercased
@@ -336,45 +332,49 @@ def test_lists_repos_with_keys_from_remote_url_and_maps_levels():
 
 def test_permission_check_failure_falls_back_to_read_only():
     with _config():
-        with patch("httpx.get", side_effect=_fake_get()), patch(
-            "httpx.post", side_effect=_fake_post({}, status=403)
+        with (
+            patch("httpx.get", side_effect=_fake_get()),
+            patch("httpx.post", side_effect=_fake_post({}, status=403)),
         ):
-            repos = list_accessible_repos("azure_devops", "tok")
+            repos = list_accessible_repos("azure_devops", "tok", organization=ORG)
     assert all(_map_level("azure_devops", v) == ladder.READ for v in repos.values())
 
 
 def test_missing_namespace_bits_fall_back_to_read_only_without_a_post():
     with _config():
-        with patch("httpx.get", side_effect=_fake_get(namespace_body={"value": [{"actions": []}]})), patch(
-            "httpx.post"
-        ) as post:
-            repos = list_accessible_repos("azure_devops", "tok")
+        with (
+            patch("httpx.get", side_effect=_fake_get(namespace_body={"value": [{"actions": []}]})),
+            patch("httpx.post") as post,
+        ):
+            repos = list_accessible_repos("azure_devops", "tok", organization=ORG)
         post.assert_not_called()
     assert all(_map_level("azure_devops", v) == ladder.READ for v in repos.values())
 
 
 def test_permission_check_401_is_token_invalid():
     with _config():
-        with patch("httpx.get", side_effect=_fake_get()), patch(
-            "httpx.post", side_effect=_fake_post({}, status=401)
+        with (
+            patch("httpx.get", side_effect=_fake_get()),
+            patch("httpx.post", side_effect=_fake_post({}, status=401)),
         ):
             with pytest.raises(TokenInvalid):
-                list_accessible_repos("azure_devops", "tok")
+                list_accessible_repos("azure_devops", "tok", organization=ORG)
 
 
 def test_repo_listing_401_is_token_invalid():
     with _config():
         with patch("httpx.get", side_effect=_fake_get(repos_status=401)):
             with pytest.raises(TokenInvalid):
-                list_accessible_repos("azure_devops", "tok")
+                list_accessible_repos("azure_devops", "tok", organization=ORG)
 
 
 def test_permission_network_error_falls_back_to_read_only():
     with _config():
-        with patch("httpx.get", side_effect=_fake_get()), patch(
-            "httpx.post", side_effect=httpx.HTTPError("boom")
+        with (
+            patch("httpx.get", side_effect=_fake_get()),
+            patch("httpx.post", side_effect=httpx.HTTPError("boom")),
         ):
-            repos = list_accessible_repos("azure_devops", "tok")
+            repos = list_accessible_repos("azure_devops", "tok", organization=ORG)
     assert all(_map_level("azure_devops", v) == ladder.READ for v in repos.values())
 
 

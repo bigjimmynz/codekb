@@ -430,6 +430,117 @@ def test_route_save_defaults_to_cloud_when_no_custom_host(store, monkeypatch):
     assert store.get_host("cloud-user", "github") is None
 
 
+# ── Azure DevOps: the organization is saved with the token ──────────────────
+
+_ADO_IDENTITY = {
+    "authenticatedUser": {
+        "descriptor": "Microsoft.IdentityModel.Claims.ClaimsIdentity;abc",
+        "providerDisplayName": "Jimmy Morgan",
+    }
+}
+
+
+def _ado_enabled():
+    return _with_config(**{"gitcreds.providers": "github azure_devops"})
+
+
+def test_route_save_azure_devops_stores_the_organization(store, monkeypatch):
+    _as_user(monkeypatch, store, "ado-save-user")
+    body = gc_routes.GitCredentialRequest(
+        username="jimmy",
+        token="pat",  # nosec B106
+        organization=" contoso ",
+    )
+    with _ado_enabled(), patch("httpx.get", return_value=_Resp(200, _ADO_IDENTITY)) as get:
+        res = asyncio.run(gc_routes.save_git_credential("azure_devops", body, MagicMock()))
+    # The token is checked against the organization the user named.
+    assert get.call_args.args[0] == "https://dev.azure.com/contoso/_apis/connectionData"
+    assert res == {
+        "provider": "azure_devops",
+        "username": "jimmy",
+        "status": "connected",
+        "organization": "contoso",
+    }
+    assert store.get_credential("ado-save-user", "azure_devops") == (None, "pat", "contoso")
+    assert store.list_providers("ado-save-user") == [
+        {
+            "provider": "azure_devops",
+            "username": "jimmy",
+            "status": "connected",
+            "organization": "contoso",
+        }
+    ]
+
+
+@pytest.mark.parametrize("organization", [None, "", "a/b", "https://dev.azure.com/contoso"])
+def test_route_save_azure_devops_needs_an_organization_name(store, monkeypatch, organization):
+    _as_user(monkeypatch, store, "ado-noorg-user")
+    body = gc_routes.GitCredentialRequest(
+        username="u",
+        token="pat",  # nosec B106
+        organization=organization,
+    )
+    with _ado_enabled(), patch("httpx.get") as get:
+        with pytest.raises(HTTPException) as ei:
+            asyncio.run(gc_routes.save_git_credential("azure_devops", body, MagicMock()))
+    assert ei.value.status_code == 400
+    assert "organization" in ei.value.detail
+    get.assert_not_called()
+    assert not store.has("ado-noorg-user", "azure_devops")
+
+
+def test_route_save_ignores_an_organization_for_other_providers(store, monkeypatch):
+    _as_user(monkeypatch, store, "gh-org-user")
+    body = gc_routes.GitCredentialRequest(
+        username="octocat",
+        token="ghp_x",  # nosec B106
+        organization="contoso",
+    )
+    with patch("httpx.get", return_value=_Resp(200, {"login": "octocat"})):
+        res = asyncio.run(gc_routes.save_git_credential("github", body, MagicMock()))
+    assert "organization" not in res
+    assert store.get_credential("gh-org-user", "github") == (None, "ghp_x", None)
+
+
+def test_route_test_azure_devops_uses_the_saved_organization(store, monkeypatch):
+    store.put("ado-test-user", "azure_devops", "jimmy", "pat", organization="contoso")  # nosec B106
+    _as_user(monkeypatch, store, "ado-test-user")
+    with _ado_enabled(), patch("httpx.get", return_value=_Resp(200, _ADO_IDENTITY)) as get:
+        res = asyncio.run(gc_routes.test_git_credential("azure_devops", MagicMock()))
+    assert get.call_args.args[0] == "https://dev.azure.com/contoso/_apis/connectionData"
+    assert res["organization"] == "contoso" and res["status"] == "ok"
+
+
+def test_route_test_azure_devops_without_saved_organization_asks_for_an_update(store, monkeypatch):
+    # A connection saved before the organization was part of it.
+    store.put("ado-old-user", "azure_devops", "jimmy", "pat")  # nosec B106
+    _as_user(monkeypatch, store, "ado-old-user")
+    with _ado_enabled(), patch("httpx.get") as get:
+        with pytest.raises(HTTPException) as ei:
+            asyncio.run(gc_routes.test_git_credential("azure_devops", MagicMock()))
+    assert ei.value.status_code == 400
+    assert "no organization" in ei.value.detail
+    get.assert_not_called()
+
+
+def test_resolve_azure_devops_token_only_for_its_organization():
+    class _OrgStore:
+        def get_credential(self, sub, provider):
+            return (None, "pat", "contoso") if provider == "azure_devops" else (None, None, None)
+
+        def hosts_by_provider(self, sub):
+            return {"azure_devops": None}
+
+    with (
+        _ado_enabled(),
+        patch("src.gitcreds.resolver.GitCredentialStore", return_value=_OrgStore()),
+    ):
+        _, token = resolve_repo_credential("u", "https://dev.azure.com/contoso/p/_git/r")
+        assert token == "pat"  # nosec B105  # test fixture token, not a real credential
+        provider, token = resolve_repo_credential("u", "https://dev.azure.com/fabrikam/p/_git/r")
+        assert provider.id == "azure_devops" and token is None
+
+
 def test_route_test_without_connection_is_404(store, monkeypatch):
     _as_user(monkeypatch, store, "notest-user")  # never connected
     with pytest.raises(HTTPException) as ei:
@@ -707,13 +818,17 @@ def test_saved_token_matches_repo_unknown_provider_is_false():
 
 
 class _FakeStore:
-    """Minimal stand-in for GitCredentialStore: entries are {provider: (host, token)}."""
+    """Minimal stand-in for GitCredentialStore: entries are {provider: (host, token)}.
+
+    ``get_credential`` returns ``(host, token, organization)`` like the real store.
+    """
 
     def __init__(self, entries):
         self._e = entries
 
     def get_credential(self, sub, provider):
-        return self._e.get(provider, (None, None))
+        host, token = self._e.get(provider, (None, None))
+        return host, token, None
 
     def hosts_by_provider(self, sub):
         return {p: h for p, (h, _t) in self._e.items()}

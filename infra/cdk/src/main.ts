@@ -204,13 +204,11 @@ const llmEnvironment = envFromShell(llmEnvVarNames);
 
 // Git credential provider settings, passed to the container when set in the
 // deploy shell, e.g.
-//   CODEKB_GIT_CREDENTIALS_PROVIDERS="github azure_devops" \
-//   CODEKB_AZURE_DEVOPS_ORGANIZATION=my-org ./scripts/deploy.sh
+//   CODEKB_GIT_CREDENTIALS_PROVIDERS="github azure_devops" ./scripts/deploy.sh
 // Unset names are omitted, so the backend default (github only) applies. The
 // backend validates the values at startup. Names mirror backend/src/core/config.py.
 const gitCredentialsEnvironment = envFromShell([
   "CODEKB_GIT_CREDENTIALS_PROVIDERS",
-  "CODEKB_AZURE_DEVOPS_ORGANIZATION",
 ]);
 
 const stageConfig = getEnvConfig(stage);

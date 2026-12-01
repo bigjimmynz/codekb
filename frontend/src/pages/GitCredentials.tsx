@@ -17,7 +17,9 @@ import { api, ApiError, GitCredential } from "../api/client";
 // Display metadata per provider id. Which providers appear is driven entirely
 // by the server (config.git_credential_providers); this only supplies the label
 // and the minimum token scopes. Unknown ids fall back sensibly.
-const PROVIDER_META: Record<string, { label: string; scopes: string }> = {
+// `organization` marks a provider whose tokens are scoped to one organization
+// (Azure DevOps): the form asks for it and it is saved with the token.
+const PROVIDER_META: Record<string, { label: string; scopes: string; organization?: boolean }> = {
   github: {
     label: "GitHub",
     scopes:
@@ -35,8 +37,9 @@ const PROVIDER_META: Record<string, { label: string; scopes: string }> = {
   azure_devops: {
     label: "Azure DevOps",
     scopes:
-      "Code (Read) and Project and Team (Read), with Organization set to this "
-      + "instance's organization (not All accessible organizations).",
+      "Code (Read) and Project and Team (Read), with Organization set to the "
+      + "organization above (not All accessible organizations).",
+    organization: true,
   },
 };
 
@@ -46,8 +49,9 @@ const metaFor = (id: string) =>
 interface Draft {
   username: string;
   token: string;
+  organization: string;
 }
-const emptyDraft: Draft = { username: "", token: "" };
+const emptyDraft: Draft = { username: "", token: "", organization: "" };
 
 export default function GitCredentials() {
   const navigate = useNavigate();
@@ -129,7 +133,11 @@ export default function GitCredentials() {
     setMessages((m) => { const next = { ...m }; delete next[id]; return next; });
 
   const startEdit = (id: string) => {
-    setDraft(id, { ...emptyDraft, username: connected[id]?.username ?? "" });
+    setDraft(id, {
+      ...emptyDraft,
+      username: connected[id]?.username ?? "",
+      organization: connected[id]?.organization ?? "",
+    });
     setEditing((e) => ({ ...e, [id]: true }));
     clearMessage(id);
   };
@@ -141,8 +149,13 @@ export default function GitCredentials() {
 
   const save = async (id: string) => {
     const draft = draftFor(id);
+    const needsOrg = !!metaFor(id).organization;
     if (!draft.username.trim() || !draft.token.trim()) {
       setMessage(id, "error", "Enter both a username and a token.");
+      return;
+    }
+    if (needsOrg && !draft.organization.trim()) {
+      setMessage(id, "error", "Enter the organization the token is for.");
       return;
     }
     setBusy(id);
@@ -151,6 +164,7 @@ export default function GitCredentials() {
       const res = await api.saveGitCredential(id, {
         username: draft.username.trim(),
         token: draft.token,
+        ...(needsOrg && { organization: draft.organization.trim() }),
       });
       setMessage(id, "success", `Saved. Connected as ${res.username}.`);
       setEditing((e) => ({ ...e, [id]: false }));
@@ -189,6 +203,19 @@ export default function GitCredentials() {
     const msg = messages[id];
     return (
       <SpaceBetween size="m">
+        {meta.organization && (
+          <FormField
+            label="Organization"
+            description="The name after dev.azure.com/ in your repository URLs. Only repositories in this organization use this token."
+          >
+            <Input
+              value={draftFor(id).organization}
+              onChange={(e) => setDraft(id, { organization: e.detail.value })}
+              placeholder="my-organization"
+              disabled={isBusy}
+            />
+          </FormField>
+        )}
         <FormField label="Username">
           <Input
             value={draftFor(id).username}
@@ -264,8 +291,10 @@ export default function GitCredentials() {
                         : "Verified"}
                   </Box>
                 </div>
-                {conn.username && (
-                  <Box color="text-body-secondary">{conn.username}</Box>
+                {(conn.username || conn.organization) && (
+                  <Box color="text-body-secondary">
+                    {[conn.username, conn.organization].filter(Boolean).join(" · ")}
+                  </Box>
                 )}
               </div>
               <SpaceBetween size="xs" direction="horizontal">

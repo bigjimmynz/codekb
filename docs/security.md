@@ -109,9 +109,10 @@ calls to:
 - The Git hosts in `CODEKB_ALLOWED_GIT_HOSTS`, to clone.
 - The Git provider's API (`api.github.com`, `gitlab.com`, `api.bitbucket.org`,
   `dev.azure.com`, or your `CODEKB_*_CUSTOM_HOST`), to check repository visibility
-  and permissions and to validate saved tokens. Azure DevOps calls and the git
-  auth header stay inside `CODEKB_AZURE_DEVOPS_ORGANIZATION`, so a token is never
-  sent to another organization on `dev.azure.com`.
+  and permissions and to validate saved tokens. An Azure DevOps token is saved
+  with the organization the user entered, and API calls and the git auth header
+  stay inside it, so a token is never sent to another organization on
+  `dev.azure.com`.
 - An OTLP endpoint, if you configure one.
 
 A hostname that resolves to a private or loopback address needs

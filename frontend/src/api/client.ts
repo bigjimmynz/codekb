@@ -377,6 +377,8 @@ export interface GitCredential {
   username: string;
   /** "connected" | "expired" (the provider rejected the token). */
   status?: string;
+  /** Azure DevOps organization the token was saved for. */
+  organization?: string;
 }
 
 /** Result of saving or testing a git credential. */
@@ -384,6 +386,7 @@ export interface GitCredentialStatus {
   provider: string;
   username: string;
   status: string;
+  organization?: string;
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -560,7 +563,10 @@ export const api = {
   // never returned by the API.
   listGitCredentials: () => request<GitCredential[]>("/user-profile/gitcreds"),
 
-  saveGitCredential: (provider: string, payload: { username: string; token: string }) =>
+  saveGitCredential: (
+    provider: string,
+    payload: { username: string; token: string; organization?: string },
+  ) =>
     request<GitCredentialStatus>(`/user-profile/gitcreds/${provider}`, {
       method: "PUT",
       body: JSON.stringify(payload),

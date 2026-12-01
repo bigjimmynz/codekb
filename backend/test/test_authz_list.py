@@ -36,7 +36,7 @@ def test_visible_spaces_hides_unreadable_private():
         patch("src.authz.repo_access.GitCredentialStore") as GS,
         patch("src.authz.repo_access.list_accessible_repos", return_value={}),  # no access
     ):
-        GS.return_value.get_credential_state.return_value = (False, None, "tok")
+        GS.return_value.get_credential_state.return_value = (False, None, "tok", None)
         visible = {s["space_id"] for s in ctx.visible_spaces()}
 
     # public is readable by any signed-in user; the zip is readable because this
@@ -57,7 +57,7 @@ def test_visible_spaces_shows_private_when_accessible():
             return_value={"github.com/o/priv": {"pull": True}},  # read access
         ),
     ):
-        GS.return_value.get_credential_state.return_value = (False, None, "tok")
+        GS.return_value.get_credential_state.return_value = (False, None, "tok", None)
         visible = {s["space_id"] for s in ctx.visible_spaces()}
 
     assert visible == {"pub", "priv", "zip"}
@@ -100,7 +100,7 @@ class FakeSvcTwoPrivate(FakeSvc):
 def test_visible_spaces_flagged_expired_token_still_lists_public():
     get_cache().clear()
     ctx = AuthContext(sub="list-exp", email="u@x.com", service=FakeSvcTwoPrivate())
-    stack, GS, lister = _patched_expired(state=(True, None, None))
+    stack, GS, lister = _patched_expired(state=(True, None, None, None))
     with stack:
         visible = {s["space_id"] for s in ctx.visible_spaces()}
     assert visible == {"pub", "zip"}
@@ -115,7 +115,7 @@ def test_visible_spaces_provider_rejects_token_still_lists_public():
     get_cache().clear()
     ctx = AuthContext(sub="list-401", email="u@x.com", service=FakeSvcTwoPrivate())
     stack, GS, lister = _patched_expired(
-        state=(False, None, "tok"), lister={"side_effect": TokenInvalid("bad")}
+        state=(False, None, "tok", None), lister={"side_effect": TokenInvalid("bad")}
     )
     with stack:
         visible = {s["space_id"] for s in ctx.visible_spaces()}
@@ -133,7 +133,7 @@ def test_visible_spaces_provider_down_still_fails():
     get_cache().clear()
     ctx = AuthContext(sub="list-503", email="u@x.com", service=FakeSvc())
     stack, _, _ = _patched_expired(
-        state=(False, None, "tok"), lister={"side_effect": ProviderError("down")}
+        state=(False, None, "tok", None), lister={"side_effect": ProviderError("down")}
     )
     with stack, pytest.raises(AuthorizationUnavailable):
         ctx.visible_spaces()
