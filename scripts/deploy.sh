@@ -34,7 +34,7 @@
 #                                       default). Drives BOTH the deploy and
 #                                       every stack-output lookup.
 #   CODEKB_BEDROCK_REGION Region Bedrock + its guardrail run in (default:
-#                                       us-east-1). The guardrail stack is
+#                                       ap-southeast-2). The guardrail stack is
 #                                       deployed here and may differ from
 #                                       CODEKB_REGION. Must be a region the
 #                                       configured model id is available in.
@@ -99,11 +99,11 @@ if [ -z "$REGION" ]; then
   echo "       e.g. CODEKB_REGION=us-east-1 ./scripts/deploy.sh" >&2
   exit 1
 fi
-# Region Bedrock (and its guardrail) runs in. Defaults to us-east-1 because the
-# default model id is a US inference profile; the guardrail stack is deployed
+# Region Bedrock (and its guardrail) runs in. Defaults to ap-southeast-2 because
+# the default model id is an AU inference profile; the guardrail stack is deployed
 # here and its ARN is read from here before the Service deploy. Must match the
 # app's default in infra/cdk/src/config/env.ts.
-BEDROCK_REGION="${CODEKB_BEDROCK_REGION:-us-east-1}"
+BEDROCK_REGION="${CODEKB_BEDROCK_REGION:-ap-southeast-2}"
 COGNITO_PREFIX="${CODEKB_COGNITO_PREFIX:-}"
 
 # Lowercase stack/resource prefix — mirrors the CDK's resourcePrefix exactly
