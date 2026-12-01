@@ -192,17 +192,33 @@ const llmEnvVarNames = [
     LLM_WORKLOAD_FIELDS.map((field) => `CODEKB_${workload}_${field}`),
   ),
 ];
-const llmEnvironment: Record<string, string> = Object.fromEntries(
-  llmEnvVarNames.flatMap((name) => {
-    const value = process.env[name];
-    return value !== undefined && value !== "" ? [[name, value]] : [];
-  }),
-);
+// The named deploy-shell variables that are set and non-empty, as-is.
+const envFromShell = (names: string[]): Record<string, string> =>
+  Object.fromEntries(
+    names.flatMap((name) => {
+      const value = process.env[name];
+      return value !== undefined && value !== "" ? [[name, value]] : [];
+    }),
+  );
+const llmEnvironment = envFromShell(llmEnvVarNames);
+
+// Git credential provider settings, passed to the container when set in the
+// deploy shell, e.g.
+//   CODEKB_GIT_CREDENTIALS_PROVIDERS="github azure_devops" \
+//   CODEKB_AZURE_DEVOPS_ORGANIZATION=my-org ./scripts/deploy.sh
+// Unset names are omitted, so the backend default (github only) applies. The
+// backend validates the values at startup. Names mirror backend/src/core/config.py.
+const gitCredentialsEnvironment = envFromShell([
+  "CODEKB_GIT_CREDENTIALS_PROVIDERS",
+  "CODEKB_AZURE_DEVOPS_ORGANIZATION",
+]);
 
 const stageConfig = getEnvConfig(stage);
 
-// Git host allowlist
-const allowedGitHosts = stageConfig.allowedGitHosts;
+// Git host allowlist. CODEKB_ALLOWED_GIT_HOSTS in the deploy shell replaces the
+// stage default, e.g. to add dev.azure.com when Azure DevOps is enabled.
+const allowedGitHosts =
+  process.env.CODEKB_ALLOWED_GIT_HOSTS || stageConfig.allowedGitHosts;
 
 // Storage: S3 buckets for KB JSON + vectors
 const storage = new StorageStack(app, `${resourcePrefix}-storage`, {
@@ -373,6 +389,7 @@ const service = new ServiceStack(app, `${resourcePrefix}-service`, {
   // CloudFront root, so the metadata URLs have no stage path.
   ...(callbackDomain && { publicDomain: callbackDomain }),
   allowedGitHosts,
+  gitCredentialsEnvironment,
   ...(logLevel !== undefined && { logLevel }),
   ...(logPayloadMax !== undefined &&
     !Number.isNaN(logPayloadMax) && { logPayloadMax }),

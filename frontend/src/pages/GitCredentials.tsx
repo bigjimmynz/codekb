@@ -32,6 +32,12 @@ const PROVIDER_META: Record<string, { label: string; scopes: string }> = {
     label: "Bitbucket",
     scopes: "account and repository (read).",
   },
+  azure_devops: {
+    label: "Azure DevOps",
+    scopes:
+      "Code (Read) and Project and Team (Read), with Organization set to this "
+      + "instance's organization (not All accessible organizations).",
+  },
 };
 
 const metaFor = (id: string) =>

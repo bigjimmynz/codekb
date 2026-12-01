@@ -43,7 +43,8 @@ For sign-in settings, see [Deploying to AWS → Sign-in](deployment.md#sign-in).
 | --- | --- | --- |
 | `CODEKB_REQUIRE_AUTHENTICATION` | `true` | Only `false` for a [local setup](local.md). See [Security](security.md#sign-in) |
 | `CODEKB_REQUIRE_AUTHORIZATION` | `true` | `false` lets every signed-in user open every space. See [Security](security.md#space-authorization) |
-| `CODEKB_GIT_CREDENTIALS_PROVIDERS` | `github` | Add `gitlab` or `bitbucket`, or set `NONE` for public repositories only. Any other value stops startup |
+| `CODEKB_GIT_CREDENTIALS_PROVIDERS` | `github` | Add `gitlab`, `bitbucket` or `azure_devops`, or set `NONE` for public repositories only. Any other value stops startup |
+| `CODEKB_AZURE_DEVOPS_ORGANIZATION` | unset | You enable `azure_devops`; it is then required. Only repositories in this organization can be added. Add `dev.azure.com` to `CODEKB_ALLOWED_GIT_HOSTS` too. Azure DevOps Server is not supported |
 | `CODEKB_GITHUB_CUSTOM_HOST`, `CODEKB_GITLAB_CUSTOM_HOST`, `CODEKB_BITBUCKET_CUSTOM_HOST` | unset | You run your own Git server, e.g. `https://github.example.com`. Add its host to `CODEKB_ALLOWED_GIT_HOSTS` too |
 | `CODEKB_ALLOW_PRIVATE_GIT_ADDRESSES` | `false` | Your Git server's name resolves to a private address |
 | `CODEKB_ALLOW_CREDENTIALS_IN_GIT_URL` | `false` | You need private repositories without the KMS key. See [Security](security.md#git-credential-storage) |

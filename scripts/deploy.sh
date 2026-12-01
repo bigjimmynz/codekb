@@ -60,6 +60,12 @@
 #   CODEKB_OIDC_ATTRIBUTE_MAPPING (JSON), CODEKB_OIDC_ONLY.
 #   Set CODEKB_OIDC_SECRET_READY=true to skip the populate pause (automation).
 #
+#   Git credential providers (passed to the service when set). Enabling a
+#   provider other than GitHub usually means adding its host to the allowlist:
+#   CODEKB_GIT_CREDENTIALS_PROVIDERS (default "github"; e.g. "github azure_devops"),
+#   CODEKB_AZURE_DEVOPS_ORGANIZATION (required with azure_devops),
+#   CODEKB_ALLOWED_GIT_HOSTS (replaces the stage default, e.g. "github.com dev.azure.com").
+#
 # Usage (from anywhere; the script locates infra/cdk itself):
 #     export AWS_PROFILE=<your-profile>
 #     CODEKB_REGION=us-east-1 ./scripts/deploy.sh
