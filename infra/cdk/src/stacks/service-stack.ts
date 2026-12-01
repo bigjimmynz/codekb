@@ -101,6 +101,12 @@ export interface ServiceStackProps extends cdk.StackProps {
   /** Comma/space-separated Git host allowlist (SSRF hardening). */
   allowedGitHosts?: string;
   /**
+   * Git credential provider settings (CODEKB_GIT_CREDENTIALS_PROVIDERS) to set
+   * on the container as-is. Unset names are omitted, so the backend's defaults
+   * apply. Default: none.
+   */
+  gitCredentialsEnvironment?: Record<string, string>;
+  /**
    * Root log level for the container (DEBUG|INFO|WARNING|ERROR). DEBUG also dumps
    * full REST and AWS SDK payloads and raises the botocore/boto3/httpx/strands
    * loggers. Signatures and tokens are redacted before a record leaves the
@@ -419,6 +425,8 @@ export class ServiceStack extends cdk.Stack {
         }),
         // ARN of the KMS key used to encrypt stored git credentials.
         CODEKB_GIT_CREDENTIALS_KMS_KEY_ARN: gitCredsKey.keyArn,
+        // Enabled git credential providers and their settings from the deploy shell.
+        ...props.gitCredentialsEnvironment,
         // Auth is required by default in ECS — fail-closed if Cognito isn't configured.
         // This prevents silent degradation to no-auth from a missing env var.
         CODEKB_REQUIRE_AUTH: "true",
