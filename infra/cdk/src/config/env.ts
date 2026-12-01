@@ -63,8 +63,8 @@ interface EnvConfig {
 const envConfig: Record<string, EnvConfig> = {
   default: {
     bedrock: {
-      modelId: "us.anthropic.claude-opus-4-6-v1",
-      region: "us-east-1",
+      modelId: "au.anthropic.claude-sonnet-5-5",
+      region: "ap-southeast-2",
       maxTokens: "65536",
       readTimeout: "3600",
     },
@@ -82,8 +82,8 @@ const envConfig: Record<string, EnvConfig> = {
   },
   dev: {
     bedrock: {
-      modelId: "us.anthropic.claude-opus-4-6-v1",
-      region: "us-east-1",
+      modelId: "au.anthropic.claude-sonnet-5-5",
+      region: "ap-southeast-2",
       maxTokens: "65000",
       readTimeout: "3600",
     },
