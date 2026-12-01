@@ -52,8 +52,8 @@ Save a personal access token on the **Git credentials** page, then create the
 space from the repository's normal HTTPS URL. CodeKB encrypts the token and uses
 it to clone; it is never put in the URL or the stored source archive. Use a
 read-only token limited to the repositories you need. For Azure DevOps, the URL
-from the repository's Clone dialog works as is, and the token should be scoped to
-the deployment's organization.
+from the repository's Clone dialog works as is. Enter your organization with the
+token, and scope the token to that organization.
 
 When you create a space, CodeKB asks the provider whether the repository is
 public or private. If it can't tell, creation fails: 400 for an unsupported host

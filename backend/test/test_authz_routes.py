@@ -51,8 +51,8 @@ def _client():
 
 class _Store:
     def get_credential_state(self, sub, provider):
-        # (invalid, host, token): valid token present for the host.
-        return False, None, "tok"
+        # (invalid, host, token, organization): valid token present for the host.
+        return False, None, "tok", None
 
     def mark_invalid(self, sub, provider):
         return True

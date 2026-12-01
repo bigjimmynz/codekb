@@ -63,8 +63,8 @@
 #   Git credential providers (passed to the service when set). Enabling a
 #   provider other than GitHub usually means adding its host to the allowlist:
 #   CODEKB_GIT_CREDENTIALS_PROVIDERS (default "github"; e.g. "github azure_devops"),
-#   CODEKB_AZURE_DEVOPS_ORGANIZATION (required with azure_devops),
 #   CODEKB_ALLOWED_GIT_HOSTS (replaces the stage default, e.g. "github.com dev.azure.com").
+#   Azure DevOps users enter their organization with their PAT in the app.
 #
 # Usage (from anywhere; the script locates infra/cdk itself):
 #     export AWS_PROFILE=<your-profile>

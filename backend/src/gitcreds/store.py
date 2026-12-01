@@ -1,8 +1,8 @@
 """Encrypted-at-rest storage for per-user git credentials.
 
 One S3 object per user at ``users/{sub}/gitcreds.json`` holds a map keyed
-by provider. Each provider entry keeps non-secret fields (username, host) in
-clear and the token as a sealed envelope:
+by provider. Each provider entry keeps non-secret fields (username, host, and
+the Azure DevOps organization) in clear and the token as a sealed envelope:
 
   data key   — 256-bit, fresh per write, from KMS GenerateDataKey
   content    — AES-256-GCM(token) under a random 96-bit nonce, 128-bit tag
@@ -35,7 +35,7 @@ _PURPOSE = "git-pat"
 
 # Non-secret fields kept in clear per provider entry (everything except the
 # sealed-token triple).
-_CLEAR_FIELDS = ("username", "host")
+_CLEAR_FIELDS = ("username", "host", "organization")
 _SEALED_FIELDS = ("wrapped_key", "nonce", "ciphertext")
 
 
@@ -165,13 +165,14 @@ class GitCredentialStore:
             if not isinstance(entry, dict):
                 continue
             status = "expired" if entry.get("invalid") is True else "connected"
-            out.append(
-                {
-                    "provider": provider,
-                    "username": entry.get("username", ""),
-                    "status": status,
-                }
-            )
+            item = {
+                "provider": provider,
+                "username": entry.get("username", ""),
+                "status": status,
+            }
+            if entry.get("organization"):
+                item["organization"] = entry["organization"]
+            out.append(item)
         out.sort(key=lambda e: e["provider"])
         return out
 
@@ -206,40 +207,45 @@ class GitCredentialStore:
             return None
         return self._unseal(entry, sub, provider)
 
-    def get_credential(self, sub: str, provider: str) -> tuple[Optional[str], Optional[str]]:
-        """``(host, token)`` for one provider in a single read; ``token`` decrypted,
-        or ``None`` when not connected. Avoids a second read when a caller needs both."""
+    def get_credential(
+        self, sub: str, provider: str
+    ) -> tuple[Optional[str], Optional[str], Optional[str]]:
+        """``(host, token, organization)`` for one provider in a single read;
+        ``token`` decrypted, or ``None`` when not connected. ``organization`` is
+        set only for providers that save one (Azure DevOps). Avoids a second read
+        when a caller needs more than the token."""
         entry = self._read(sub).get(provider)
         if not isinstance(entry, dict):
-            return None, None
+            return None, None, None
         host = entry.get("host")
         token = (
             self._unseal(entry, sub, provider)
             if all(f in entry for f in _SEALED_FIELDS)
             else None
         )
-        return host, token
+        return host, token, entry.get("organization")
 
     def get_credential_state(
         self, sub: str, provider: str
-    ) -> tuple[bool, Optional[str], Optional[str]]:
-        """``(invalid, host, token)`` for one provider in a single read.
+    ) -> tuple[bool, Optional[str], Optional[str], Optional[str]]:
+        """``(invalid, host, token, organization)`` for one provider in a single read.
 
         Replaces the gate's old ``is_invalid`` + ``get_credential`` two-read pair.
         An invalid entry skips unsealing (rejected anyway); otherwise ``token`` is
-        decrypted, or ``None`` when not connected.
+        decrypted, or ``None`` when not connected. ``organization`` is set only
+        for providers that save one (Azure DevOps).
         """
         entry = self._read(sub).get(provider)
         if not isinstance(entry, dict):
-            return False, None, None
+            return False, None, None, None
         if entry.get("invalid") is True:
-            return True, entry.get("host"), None
+            return True, entry.get("host"), None, entry.get("organization")
         token = (
             self._unseal(entry, sub, provider)
             if all(f in entry for f in _SEALED_FIELDS)
             else None
         )
-        return False, entry.get("host"), token
+        return False, entry.get("host"), token, entry.get("organization")
 
     def put(
         self,
@@ -248,12 +254,15 @@ class GitCredentialStore:
         username: str,
         token: str,
         host: Optional[str] = None,
+        organization: Optional[str] = None,
     ) -> None:
         """Seal ``token`` and upsert the provider entry. Clears the invalid flag."""
         obj = self._read(sub)
         entry: dict[str, Any] = {"username": username}
         if host:
             entry["host"] = host
+        if organization:
+            entry["organization"] = organization
         entry.update(self._seal(token, sub, provider))
         entry.pop("invalid", None)  # a new token is presumed valid
         obj[provider] = entry

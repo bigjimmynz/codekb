@@ -153,7 +153,6 @@ count, and old-object retention.
 | `CODEKB_LLM_*`, `CODEKB_<WORKLOAD>_*` | unset | Thinking, effort and per-workload models; see [Configuration](configuration.md#thinking-effort-and-per-workload-models) |
 | `CODEKB_REQUIRE_AUTHORIZATION` | `true` | `false` lets every signed-in user open every space |
 | `CODEKB_GIT_CREDENTIALS_PROVIDERS` | `github` | Git providers users can save tokens for; see [Configuration](configuration.md#settings-to-decide-on) |
-| `CODEKB_AZURE_DEVOPS_ORGANIZATION` | unset | Azure DevOps organization. Required when `azure_devops` is enabled |
 | `CODEKB_ALLOWED_GIT_HOSTS` | from the profile | Replaces the profile's Git host allowlist, e.g. `github.com dev.azure.com` |
 | `CODEKB_BEDROCK_GUARDRAIL_ENABLED` | `true` | `false` skips the guardrail and sends source to Bedrock unredacted. Not recommended |
 | `CODEKB_DOMAIN_NAME`, `CODEKB_HOSTED_ZONE_NAME` | unset | Custom domain. Both required. Creates the certificate and a Route 53 alias |

@@ -60,9 +60,11 @@
   is set.
 - 400 means the host is unsupported or the token was rejected; 503 means the
   provider didn't answer, so retry.
-- Azure DevOps: the repository must be in `CODEKB_AZURE_DEVOPS_ORGANIZATION`, and
-  the PAT must have access to that organization. A PAT for another organization
-  is reported as invalid.
+- Azure DevOps: the repository must be in the organization saved with your
+  token (shown on the Git credentials page), and the PAT must have access to
+  that organization. A PAT for another organization is reported as invalid.
+  A repository in a different organization gets no token, so it reads as
+  private and is refused.
 
 **A Dart class is missing**
 - Expected if it uses a declaring constructor. See [Languages → Dart](languages.md#dart).

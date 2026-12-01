@@ -27,8 +27,8 @@ def resolve_repo_credential(
 
     ``token`` is ``None`` when there is no usable credential: no identity, no
     provider, the provider is not enabled, nothing saved, or the saved credential
-    is for a different host than the repo. ``StorageError`` from decryption
-    propagates to the caller.
+    is for a different host (or Azure DevOps organization) than the repo.
+    ``StorageError`` from decryption propagates to the caller.
     """
     host = (urlparse(git_url or "").hostname or "").lower()
     if not host or not sub:
@@ -41,15 +41,16 @@ def resolve_repo_credential(
     pid = get_provider(git_url)
     if pid and pid in enabled:
         provider = provider_by_id(pid)
-        saved_host, token = store.get_credential(sub, provider.id)  # one read
-        if saved_token_matches_repo(provider.id, saved_host, git_url):
+        saved_host, token, saved_org = store.get_credential(sub, provider.id)  # one read
+        if saved_token_matches_repo(provider.id, saved_host, git_url, saved_org):
             return provider, token
         return provider, None
 
     # Fallback: a custom host the caller saved a token under that the server's
-    # custom-host config doesn't name.
+    # custom-host config doesn't name. Azure DevOps has no custom host, so it
+    # never reaches here (its token check also needs the saved organization).
     for p, stored in store.hosts_by_provider(sub).items():
         if p in enabled and saved_token_matches_repo(p, stored, git_url):
-            _, token = store.get_credential(sub, p)
+            _, token, _ = store.get_credential(sub, p)
             return provider_by_id(p), token
     return None, None
