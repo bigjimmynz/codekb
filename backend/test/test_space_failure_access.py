@@ -88,7 +88,7 @@ def test_failed_delete_preserves_access_and_allows_retry(owner, monkeypatch, sou
         monkeypatch.setattr(
             repo_access,
             "repo_level",
-            lambda ctx, *args: "maintain" if ctx.sub == owner.sub else "none",
+            lambda ctx, *args, **kwargs: "maintain" if ctx.sub == owner.sub else "none",
         )
     svc.write_status(
         sid,

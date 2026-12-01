@@ -97,13 +97,23 @@ def _map_level(provider_id: str, native_perm: Any) -> str:
 
 
 def repo_level(
-    ctx: "AuthContext", provider_id: str, host: Optional[str], key: str, git_url: Optional[str]
+    ctx: "AuthContext",
+    provider_id: str,
+    host: Optional[str],
+    key: str,
+    git_url: Optional[str],
+    *,
+    recheck_denied: bool = False,
 ) -> str:
     """The caller's level for one repo, via the per-user cache.
 
     Cache hit = no store read, no provider call. On a miss: flagged token →
     expired; no token → none (cached as an empty map); 401 → mark invalid +
     expired; provider error → unavailable. Expired/unavailable are never cached.
+
+    ``recheck_denied`` treats a cache hit that can't READ as a miss, so the
+    listing is fetched again once and replaces the cached one. A cached listing
+    can predate a repo the caller just created or was just granted.
     """
     # No usable credential system → only public spaces are reachable; a private
     # repo gets no access (not a 503). provider_for_host returns None when the
@@ -119,8 +129,10 @@ def repo_level(
     cached = cache.get(cache_key)
     if cached is not MISS:
         level = _map_level(provider_id, cached.get(key)) if key in cached else ladder.NONE
-        _log_level(provider_id, level, "hit")
-        return level
+        if not recheck_denied or ladder.can_read(level):
+            _log_level(provider_id, level, "hit")
+            return level
+        _log_level(provider_id, level, "hit-recheck")  # fall through to a fresh listing
 
     # Already expired this request: a list would otherwise re-read the store per private space.
     if provider_id in ctx.expired_providers:
@@ -170,8 +182,13 @@ def repo_level(
     return level
 
 
-def can_read(ctx: "AuthContext", record: dict[str, Any]) -> None:
-    """Raise unless the caller may READ this space. No-op when the switch is off."""
+def can_read(ctx: "AuthContext", record: dict[str, Any], *, recheck_denied: bool = False) -> None:
+    """Raise unless the caller may READ this space. No-op when the switch is off.
+
+    ``recheck_denied`` asks the provider again when the cached permissions deny,
+    before denying (see ``repo_level``). The create path sets it; per-space reads
+    and listings don't, so they stay cache-only.
+    """
     if not require_authorization():
         return
     space = record.get("space_id")
@@ -192,7 +209,9 @@ def can_read(ctx: "AuthContext", record: dict[str, Any]) -> None:
     if not provider_id or not key:
         _log_decision("read", "deny", space, "unattributable")
         raise ReadDenied()
-    level = repo_level(ctx, provider_id, host, key, record.get("git_url"))
+    level = repo_level(
+        ctx, provider_id, host, key, record.get("git_url"), recheck_denied=recheck_denied
+    )
     if not ladder.can_read(level):
         _log_decision("read", "deny", space, f"level={level}")
         raise ReadDenied()

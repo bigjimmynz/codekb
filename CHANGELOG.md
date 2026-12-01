@@ -43,6 +43,11 @@ infrastructure together.
 
 ### Fixed
 
+- Creating a space from a private repository was refused for up to 4 hours
+  (`CODEKB_AUTHZ_REPO_CACHE_TTL_HOURS`) when the repository was created or
+  shared with the user after their permissions were cached. Create now asks the
+  git provider again before refusing. Reads of existing spaces still use the
+  cache.
 - C# member and parameter names were taken from the type when the type was a
   simple name (`DateTime CreatedAt` indexed as `DateTime`), which collapsed
   distinct members onto one id and lost source, calls, and descriptions for the

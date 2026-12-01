@@ -47,7 +47,9 @@ limited the same way:
 
 Permissions are checked with the Git provider and cached for 4 hours
 (`CODEKB_AUTHZ_REPO_CACHE_TTL_HOURS`), so a revoked grant can keep working that
-long. Private repositories need a provider in `CODEKB_GIT_CREDENTIALS_PROVIDERS`
+long. Creating a space asks the provider again when the cached permissions
+refuse it, so a repository created or shared after the cache was filled can be
+added straight away. Private repositories need a provider in `CODEKB_GIT_CREDENTIALS_PROVIDERS`
 and the KMS key in `CODEKB_GIT_CREDENTIALS_KMS_KEY_ARN`; without them, only public
 and zip spaces are reachable.
 

@@ -56,7 +56,9 @@ def gate_repo_read(request: Request, git_url: str) -> str | None:
         "repo_key": repo_key(git_url),
     }
     try:
-        repo_access.can_read(ctx, record)
+        # Re-check a cached denial with the provider: the cached listing can
+        # predate a repo the caller just created or was just granted.
+        repo_access.can_read(ctx, record, recheck_denied=True)
     except ReadDenied as e:
         raise RepoReadDenied() from e
     return visibility
