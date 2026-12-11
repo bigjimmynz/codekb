@@ -60,10 +60,11 @@
   is set.
 - 400 means the host is unsupported or the token was rejected; 503 means the
   provider didn't answer, so retry.
-- Azure DevOps "Couldn't load branches" for a URL with no `/_git/` in it: that
-  is the project page, not the repository. Copy the HTTPS URL from the
-  repository's **Clone** dialog, `https://dev.azure.com/{org}/{project}/_git/{repo}`.
-  If that URL fails too, check that the PAT has the **Code (Read)** scope.
+- Azure DevOps "This Azure DevOps URL doesn't name a repository": the URL has
+  no `/_git/{repo}` part, usually because it is the project page. Copy the HTTPS
+  URL from the repository's **Clone** dialog,
+  `https://dev.azure.com/{org}/{project}/_git/{repo}`. If branches still don't
+  load from that URL, check that the PAT has the **Code (Read)** scope.
 - Azure DevOps: the repository must be in the organization saved with your
   token (shown on the Git credentials page), and the PAT must have access to
   that organization. A PAT for another organization is reported as invalid.

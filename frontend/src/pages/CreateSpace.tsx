@@ -129,7 +129,25 @@ function friendlyGitError(msg: string, hosts: string[] | null, t: TFunction): st
   if (/cloud metadata service|loopback, link-local/i.test(msg)) {
     return t("createSpace.errInternalAddress");
   }
+  if (/Azure DevOps URL doesn't name a repository/i.test(msg)) {
+    return t("createSpace.errAzureDevopsNotRepo");
+  }
   return msg;
+}
+
+const AZURE_DEVOPS_HOST = "dev.azure.com";
+
+// The Clone dialog's https://{org}@dev.azure.com/{org}/... user name is the
+// organization, not a secret; the server drops it (_strip_azure_devops_org_user).
+function isAzureDevopsOrgUser(u: URL): boolean {
+  if (u.protocol !== "https:" || u.hostname.toLowerCase() !== AZURE_DEVOPS_HOST) return false;
+  if (!u.username || u.password) return false;
+  const firstSegment = u.pathname.replace(/^\/+/, "").split("/", 1)[0];
+  try {
+    return decodeURIComponent(u.username).toLowerCase() === decodeURIComponent(firstSegment).toLowerCase();
+  } catch {
+    return false; // malformed percent-encoding: leave it to the server
+  }
 }
 
 // True if an http(s) URL embeds credentials (user:pass@ or token@host). The
@@ -139,6 +157,7 @@ function gitUrlHasEmbeddedCredentials(url: string): boolean {
   try {
     const u = new URL(url.trim());
     if (u.protocol === "http:" || u.protocol === "https:") {
+      if (isAzureDevopsOrgUser(u)) return false;
       return u.username !== "" || u.password !== "";
     }
   } catch {
@@ -210,6 +229,15 @@ export function canonicalizeGitUrl(url: string): string {
   if (path.toLowerCase().endsWith(".git")) path = path.slice(0, -4);
   path = path.replace(/^\/+|\/+$/g, "");
   if (!host || !path) return "";
+  // Azure DevOps's short /{org}/_git/{repo} names the repo in the project of the
+  // same name, and the server stores the full /{org}/{repo}/_git/{repo} form
+  // (normalize_azure_devops_url), so compare in the full form.
+  if (host.toLowerCase() === AZURE_DEVOPS_HOST) {
+    const segments = path.split("/");
+    if (segments.length === 3 && segments[1].toLowerCase() === "_git") {
+      path = [segments[0], segments[2], segments[1], segments[2]].join("/");
+    }
+  }
   return `${host}/${path}`.toLowerCase();
 }
 

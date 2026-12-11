@@ -146,6 +146,7 @@
     "errUrlDisabled": "このインスタンスでは URL によるリポジトリ解析が無効になっています。管理者に許可する Git ホストの設定を依頼するか、zip をアップロードしてください。",
     "errHostNotPermitted": "この Git ホストはこのインスタンスで許可されていません。",
     "errInternalAddress": "この URL は内部アドレスを指しているため、解析できません。",
+    "errAzureDevopsNotRepo": "この Azure DevOps の URL はリポジトリを指していません。リポジトリの Clone ダイアログに表示される HTTPS URL (https://dev.azure.com/{org}/{project}/_git/{repo} の形式) を使用してください。",
     "statusRefreshFailed": "差分更新に失敗",
     "statusUnknown": "不明",
     "failedToStart": "解析を開始できませんでした:",

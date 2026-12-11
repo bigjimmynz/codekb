@@ -540,6 +540,33 @@ def test_short_url_is_stored_in_the_full_form(_allow_dev_azure, url):
 @pytest.mark.parametrize(
     "url",
     [
+        f"https://dev.azure.com/{ORG}/mgmt",  # the project page, the usual mistake
+        f"https://{ORG}@dev.azure.com/{ORG}/mgmt",
+        f"https://dev.azure.com/{ORG}",
+        f"https://dev.azure.com/{ORG}/mgmt/_git",
+        f"https://dev.azure.com/{ORG}/mgmt/_git/infra/pullrequest/7",
+    ],
+)
+def test_url_that_names_no_repo_is_refused_with_the_clone_url_form(_allow_dev_azure, url):
+    # Without this, git ls-remote fails on an auth prompt that says nothing
+    # about the URL.
+    with pytest.raises(ServiceError, match="doesn't name a repository") as e:
+        validate_git_url(url)
+    assert "/_git/{repo}" in str(e.value)
+
+
+def test_a_token_in_a_non_repo_url_is_reported_first(_allow_dev_azure):
+    with pytest.raises(ServiceError, match="Remove the username or token"):
+        validate_git_url(f"https://user:secret@dev.azure.com/{ORG}/mgmt")
+
+
+def test_repo_check_leaves_other_hosts_alone(_allow_dev_azure):
+    assert validate_git_url("https://github.com/contoso/mgmt") == "https://github.com/contoso/mgmt"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
         REPO_URL,
         "https://github.com/contoso/_git/tools",
         f"https://dev.azure.com/{ORG}/mgmt/_git/infra/extra",

@@ -623,6 +623,27 @@ def normalize_azure_devops_url(git_url: str) -> str:
     return parts._replace(path="/" + "/".join(expanded)).geturl()
 
 
+def azure_devops_url_problem(git_url: str) -> Optional[str]:
+    """A message for the user if ``git_url`` is on dev.azure.com but doesn't name
+    a repository, else ``None`` (other hosts included).
+
+    Git URLs on Azure DevOps are ``/{org}/{project}/_git/{repo}`` or the short
+    ``/{org}/_git/{repo}``. Anything else, most often the project page
+    ``/{org}/{project}`` copied from the address bar, fails ``git ls-remote``
+    with an auth prompt that says nothing about the URL, so name the problem.
+    """
+    if (urlparse((git_url or "").strip()).hostname or "").lower() != AZURE_DEVOPS_HOST:
+        return None
+    segments = _ado_expand_short_path(_ado_segments(git_url))
+    if len(segments) == 4 and segments[2].lower() == "_git":
+        return None
+    return (
+        "This Azure DevOps URL doesn't name a repository. Use the HTTPS URL from "
+        "the repository's Clone dialog, in the form "
+        "https://dev.azure.com/{org}/{project}/_git/{repo}."
+    )
+
+
 class PartialListing(dict):
     """A repo listing whose write-level permissions could not be read, so every
     listed repo is read-only. The access cache keeps it only briefly, so a

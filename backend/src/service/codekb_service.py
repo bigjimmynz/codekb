@@ -43,6 +43,7 @@ from ..gitcreds.providers import (
     AZURE_DEVOPS_HOST,
     ProviderError,
     VisibilityError,
+    azure_devops_url_problem,
     get_provider,
     get_visibility,
     normalize_azure_devops_url,
@@ -422,6 +423,12 @@ def validate_git_url(git_url: str) -> str:
             "(An administrator can allow URL-embedded credentials by setting "
             "CODEKB_ALLOW_CREDENTIALS_IN_GIT_URL=true.)"
         )
+
+    # After the credential check, so a URL with a token in it is told about that
+    # first.
+    ado_problem = azure_devops_url_problem(candidate)
+    if ado_problem:
+        raise ServiceError(ado_problem)
 
     return candidate
 

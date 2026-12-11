@@ -146,6 +146,7 @@
     "errUrlDisabled": "이 인스턴스에서는 URL로 리포지토리를 분석할 수 없습니다. 관리자에게 허용 Git 호스트 설정을 요청하거나, zip 파일을 업로드하세요.",
     "errHostNotPermitted": "이 Git 호스트는 이 인스턴스에서 허용되지 않습니다.",
     "errInternalAddress": "이 URL은 내부 주소를 가리키므로 분석할 수 없습니다.",
+    "errAzureDevopsNotRepo": "이 Azure DevOps URL은 리포지토리를 가리키지 않습니다. 리포지토리의 Clone 대화 상자에 표시되는 HTTPS URL(https://dev.azure.com/{org}/{project}/_git/{repo} 형식)을 사용하세요.",
     "statusRefreshFailed": "갱신 실패",
     "statusUnknown": "알 수 없음",
     "failedToStart": "분석을 시작하지 못했습니다:",

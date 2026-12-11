@@ -148,6 +148,7 @@
     "errUrlDisabled": "Repository analysis by URL is disabled on this instance. Ask your administrator to configure the allowed Git hosts, or upload a zip instead.",
     "errHostNotPermitted": "This Git host isn't permitted on this instance.",
     "errInternalAddress": "That URL points at an internal address and can't be analyzed.",
+    "errAzureDevopsNotRepo": "This Azure DevOps URL doesn't name a repository. Use the HTTPS URL from the repository's Clone dialog, in the form https://dev.azure.com/{org}/{project}/_git/{repo}.",
     "statusRefreshFailed": "Refresh failed",
     "statusUnknown": "Unknown",
     "failedToStart": "Failed to start analysis:",
