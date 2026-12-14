@@ -741,6 +741,7 @@
     "scopesGitlab": "read_api（クローンする場合は read_repository も）。",
     "scopesBitbucket": "account と repository（read）。",
     "scopesAzureDevops": "Code（Read）と Project and Team（Read）。Organization には上で入力した組織を指定します（All accessible organizations は選ばないでください）。",
+    "scopesAzureDevopsOrganization": "Code（Read）と Project and Team（Read）。Organization には {{organization}} を指定します（All accessible organizations は選ばないでください）。",
     "verifiedAs": "検証に成功しました。{{username}} として接続しています。",
     "verificationFailed": "検証に失敗しました。",
     "enterBoth": "ユーザー名とトークンの両方を入力してください。",

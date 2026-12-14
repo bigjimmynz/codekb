@@ -59,7 +59,10 @@ the short `https://dev.azure.com/{org}/_git/{repo}` form also works, and is
 matched against existing spaces in its full form. The project page URL,
 `https://dev.azure.com/{org}/{project}`, is not a repository URL, so CodeKB
 refuses it and asks for the Clone URL. Enter your organization with the token,
-and scope the token to that organization.
+and scope the token to that organization. If you need more than one
+organization, your operator can list each one (see `CODEKB_GIT_CREDENTIALS_PROVIDERS`
+in [Configuration](configuration.md#settings-to-decide-on)); you then save one
+token per organization, each on its own entry.
 
 When you create a space, CodeKB asks the provider whether the repository is
 public or private. If it can't tell, creation fails: 400 for an unsupported host

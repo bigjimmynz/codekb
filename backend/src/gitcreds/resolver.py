@@ -12,8 +12,8 @@ from urllib.parse import urlparse
 
 from .providers import (
     GitProvider,
+    credential_provider_id,
     enabled_provider_ids,
-    get_provider,
     provider_by_id,
     saved_token_matches_repo,
 )
@@ -37,8 +37,9 @@ def resolve_repo_credential(
     store = GitCredentialStore()
     enabled = set(enabled_provider_ids())
 
-    # The repo's cloud host or configured custom host.
-    pid = get_provider(git_url)
+    # The repo's cloud host or configured custom host, or the operator's own
+    # entry for the repo's Azure DevOps organization.
+    pid = credential_provider_id(git_url)
     if pid and pid in enabled:
         provider = provider_by_id(pid)
         saved_host, token, saved_org = store.get_credential(sub, provider.id)  # one read

@@ -19,8 +19,20 @@ import { api, ApiError, GitCredential } from "../api/client";
 // by the server (config.git_credential_providers); this only supplies the label
 // and the minimum token scopes. Unknown ids fall back sensibly. `organization`
 // marks a provider whose tokens are scoped to one organization (Azure DevOps):
-// the form asks for it and it is saved with the token.
-const PROVIDER_META: Record<string, { label: string; scopes: string; organization?: boolean }> = {
+// the form asks for it and it is saved with the token. `fixedOrganization` is an
+// `azure_devops:{org}` id the operator listed: the organization is part of the
+// connection, so the form doesn't ask for it.
+interface ProviderMeta {
+  label: string;
+  scopes: string;
+  scopesParams?: Record<string, string>;
+  organization?: boolean;
+  fixedOrganization?: string;
+}
+
+const AZURE_DEVOPS_ORG_PREFIX = "azure_devops:";
+
+const PROVIDER_META: Record<string, ProviderMeta> = {
   github: {
     label: "GitHub",
     scopes: "gitCredentials.scopesGithub",
@@ -40,8 +52,18 @@ const PROVIDER_META: Record<string, { label: string; scopes: string; organizatio
   },
 };
 
-const metaFor = (id: string) =>
-  PROVIDER_META[id] ?? { label: id, scopes: "" };
+const metaFor = (id: string): ProviderMeta => {
+  if (id.startsWith(AZURE_DEVOPS_ORG_PREFIX)) {
+    const org = id.slice(AZURE_DEVOPS_ORG_PREFIX.length);
+    return {
+      label: `Azure DevOps (${org})`,
+      scopes: "gitCredentials.scopesAzureDevopsOrganization",
+      scopesParams: { organization: org },
+      fixedOrganization: org,
+    };
+  }
+  return PROVIDER_META[id] ?? { label: id, scopes: "" };
+};
 
 interface Draft {
   username: string;
@@ -225,7 +247,11 @@ export default function GitCredentials() {
         <FormField
           label={t("gitCredentials.token")}
           description={t("gitCredentials.tokenDescription")}
-          constraintText={meta.scopes ? t("gitCredentials.minimumScopes", { scopes: t(meta.scopes) }) : undefined}
+          constraintText={
+            meta.scopes
+              ? t("gitCredentials.minimumScopes", { scopes: t(meta.scopes, meta.scopesParams) })
+              : undefined
+          }
         >
           <Input
             type="password"
@@ -291,7 +317,10 @@ export default function GitCredentials() {
                 </div>
                 {(conn.username || conn.organization) && (
                   <Box color="text-body-secondary">
-                    {[conn.username, conn.organization].filter(Boolean).join(" · ")}
+                    {/* A fixed organization is already in the title. */}
+                    {[conn.username, meta.fixedOrganization ? null : conn.organization]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </Box>
                 )}
               </div>

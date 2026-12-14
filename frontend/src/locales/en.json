@@ -749,6 +749,7 @@
     "scopesGitlab": "read_api (plus read_repository to clone).",
     "scopesBitbucket": "account and repository (read).",
     "scopesAzureDevops": "Code (Read) and Project and Team (Read), with Organization set to the organization above (not All accessible organizations).",
+    "scopesAzureDevopsOrganization": "Code (Read) and Project and Team (Read), with Organization set to {{organization}} (not All accessible organizations).",
     "verifiedAs": "Verified — connected as {{username}}.",
     "verificationFailed": "Verification failed.",
     "enterBoth": "Enter both a username and a token.",

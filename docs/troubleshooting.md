@@ -70,6 +70,11 @@
   that organization. A PAT for another organization is reported as invalid.
   A repository in a different organization gets no token, so it reads as
   private and is refused.
+- Azure DevOps "has its own connection on this page": the operator listed that
+  organization as `azure_devops:<organization>`, so save its token on the
+  Azure DevOps (organization) entry instead. After an operator adds such an
+  entry, save your token for that organization there again; a token saved
+  under the plain Azure DevOps entry is no longer used for it.
 - Azure DevOps refresh or delete refused on a repository you maintain: CodeKB
   could not read your write-level permissions (the service log says why), so
   your repositories are read-only. It checks again within 5 minutes.

@@ -110,9 +110,11 @@ calls to:
 - The Git provider's API (`api.github.com`, `gitlab.com`, `api.bitbucket.org`,
   `dev.azure.com`, or your `CODEKB_*_CUSTOM_HOST`), to check repository visibility
   and permissions and to validate saved tokens. An Azure DevOps token is saved
-  with the organization the user entered, and API calls and the git auth header
+  with the organization the user entered, or the one named in an
+  `azure_devops:<organization>` entry, and API calls and the git auth header
   stay inside it, so a token is never sent to another organization on
-  `dev.azure.com`.
+  `dev.azure.com`. Each `azure_devops:<organization>` token has its own store
+  entry and KMS encryption context.
 - An OTLP endpoint, if you configure one.
 
 A hostname that resolves to a private or loopback address needs

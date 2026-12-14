@@ -15,12 +15,16 @@ from typing import TYPE_CHECKING, Any, Optional
 from ..core.config import get_config
 from ..core.logging_utils import StorageError, get_logger
 from ..gitcreds.providers import (
+    AZURE_DEVOPS,
     PartialListing,
     ProviderError,
     ProviderListingUnsupported,
     TokenInvalid,
+    credential_provider_id,
+    enabled_provider_ids,
     get_provider,
     list_accessible_repos,
+    provider_family,
     provider_for_host,
     requires_organization,
     saved_token_matches_host,
@@ -67,6 +71,10 @@ def _space_coords(record: dict[str, Any]) -> tuple[Optional[str], Optional[str],
     """``(provider_id, host, repo_key)`` from stored fields or git_url. Any may be None."""
     git_url = record.get("git_url")
     provider_id = record.get("provider") or get_provider(git_url or "")
+    # A space stores the provider family. For Azure DevOps the token to check
+    # with depends on the operator's current azure_devops:{org} list.
+    if provider_family(provider_id) == AZURE_DEVOPS and git_url:
+        provider_id = credential_provider_id(git_url) or provider_id
     key = record.get("repo_key") or repo_key(git_url)
     parsed = parse_repo(git_url)
     host = parsed[0] if parsed else None
@@ -98,7 +106,7 @@ def _map_level(provider_id: str, native_perm: Any) -> str:
         return ladder.gitlab_level(native_perm)
     if provider_id == "bitbucket":
         return ladder.bitbucket_level(native_perm)
-    if provider_id == "azure_devops":
+    if provider_family(provider_id) == AZURE_DEVOPS:
         return ladder.azure_devops_level(native_perm)
     return ladder.NONE
 
@@ -129,6 +137,12 @@ def repo_level(
     # from the listing call.)
     if not _kms_configured() or provider_for_host(host or "") is None:
         _log_level(provider_id, "no_creds", "skip")
+        return ladder.NONE
+    # Every Azure DevOps entry shares one host, so the host check above can pass
+    # for an entry the operator no longer lists (plain azure_devops after a switch
+    # to azure_devops:{org} entries). Its token is not used, as on the clone path.
+    if provider_family(provider_id) == AZURE_DEVOPS and provider_id not in enabled_provider_ids():
+        _log_level(provider_id, "not_enabled", "skip")
         return ladder.NONE
 
     cache = get_cache()

@@ -16,6 +16,7 @@ from ...gitcreds.providers import (
     ProviderError,
     TokenInvalid,
     configured_self_hosted_host,
+    dedicated_azure_devops_id,
     enabled_provider_ids,
     provider_by_id,
 )
@@ -36,7 +37,8 @@ class GitCredentialRequest(BaseModel):
         None,
         description=(
             "Azure DevOps organization (dev.azure.com/<organization>) the token is for. "
-            "Required for azure_devops; ignored for other providers."
+            "Required for azure_devops; ignored for azure_devops:<organization>, which "
+            "names its own, and for other providers."
         ),
     )
     # No host field: the self-hosted host comes from the provider's *_CUSTOM_HOST
@@ -109,13 +111,24 @@ async def save_git_credential(provider: str, body: GitCredentialRequest, request
     # Host comes from operator config (*_CUSTOM_HOST), not the client: the custom
     # host if one is set for this provider, else None (cloud).
     host = configured_self_hosted_host(adapter.id)
-    # Azure DevOps PATs are scoped to one organization, so the user names it.
-    organization: Optional[str] = None
-    if _requires_organization(adapter):
+    # Azure DevOps PATs are scoped to one organization: the operator named it
+    # (azure_devops:<organization>), or the user names it.
+    organization: Optional[str] = getattr(adapter, "fixed_organization", None)
+    if _requires_organization(adapter) and not organization:
         try:
             organization = adapter.normalize_organization(body.organization)  # type: ignore[attr-defined]
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
+        # An organization with its own entry uses that token, so one saved here
+        # would never be sent.
+        if dedicated_azure_devops_id(organization):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Azure DevOps organization '{organization}' has its own connection on "
+                    "this page. Save the token there."
+                ),
+            )
 
     try:
         identity = _validate(adapter, body.token, host, organization)
@@ -155,6 +168,7 @@ async def test_git_credential(provider: str, request: Request) -> dict:
         _, token, organization = store.get_credential(sub, adapter.id)
     except StorageError as e:
         raise HTTPException(status_code=503, detail=str(e))
+    organization = getattr(adapter, "fixed_organization", None) or organization
     if not token:
         raise HTTPException(status_code=404, detail=f"No {adapter.id} credential to test")
     if _requires_organization(adapter) and not organization:

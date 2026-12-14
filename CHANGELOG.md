@@ -24,6 +24,9 @@ infrastructure together.
   maintainer actions map to the Edit policies and Manage permissions repository
   permissions. The Clone dialog URL and the short `/{org}/_git/{repo}` form are
   both accepted. Azure DevOps Server and SSH URLs are not supported.
+- One Azure DevOps token per organization: list `azure_devops:<organization>`
+  in `CODEKB_GIT_CREDENTIALS_PROVIDERS` once per organization, and each gets its
+  own entry on the Git credentials page. Can be combined with `azure_devops`.
 
 ### Fixed
 

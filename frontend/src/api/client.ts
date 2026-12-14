@@ -578,14 +578,14 @@ export const api = {
     provider: string,
     payload: { username: string; token: string; organization?: string },
   ) =>
-    request<GitCredentialStatus>(`/user-profile/gitcreds/${provider}`, {
+    request<GitCredentialStatus>(`/user-profile/gitcreds/${encodeURIComponent(provider)}`, {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
 
   testGitCredential: (provider: string) =>
-    request<GitCredentialStatus>(`/user-profile/gitcreds/${provider}/test`, { method: "POST" }),
+    request<GitCredentialStatus>(`/user-profile/gitcreds/${encodeURIComponent(provider)}/test`, { method: "POST" }),
 
   deleteGitCredential: (provider: string) =>
-    request<Record<string, any>>(`/user-profile/gitcreds/${provider}`, { method: "DELETE" }),
+    request<Record<string, any>>(`/user-profile/gitcreds/${encodeURIComponent(provider)}`, { method: "DELETE" }),
 };

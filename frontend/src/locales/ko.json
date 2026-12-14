@@ -741,6 +741,7 @@
     "scopesGitlab": "read_api(클론하려면 read_repository 추가).",
     "scopesBitbucket": "account 및 repository(read).",
     "scopesAzureDevops": "Code(Read) 및 Project and Team(Read). Organization은 위에 입력한 조직으로 지정하세요(All accessible organizations는 선택하지 마세요).",
+    "scopesAzureDevopsOrganization": "Code(Read) 및 Project and Team(Read). Organization은 {{organization}}(으)로 지정하세요(All accessible organizations는 선택하지 마세요).",
     "verifiedAs": "확인됨 — {{username}}(으)로 연결되었습니다.",
     "verificationFailed": "확인에 실패했습니다.",
     "enterBoth": "사용자 이름과 토큰을 모두 입력하세요.",
