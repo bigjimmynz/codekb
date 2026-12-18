@@ -34,7 +34,7 @@ from . import ladder
 from .cache import MISS, build_key, get_cache
 from .classify import effective_visibility, is_zip_space
 from .errors import AuthorizationUnavailable, CredentialExpired, ReadDenied, WriteDenied
-from .repo_key import parse_repo, repo_key
+from .repo_key import canonical_repo_key, parse_repo, repo_key
 from .startup import require_authorization
 
 if TYPE_CHECKING:
@@ -46,6 +46,11 @@ logger = get_logger(__name__)
 # cached, instead of the full cache age, so a passing provider failure doesn't
 # block refresh and delete for hours.
 _PARTIAL_LISTING_MAX_AGE_MS = 5 * 60 * 1000
+
+# A create that a cached listing denies lists again, unless that listing is
+# younger than this. Bounds repeated relisting (a large Azure DevOps organization
+# takes several seconds to list) while a repo made minutes ago still gets through.
+_RECHECK_MIN_AGE_MS = 60 * 1000
 
 
 def _log_decision(
@@ -75,7 +80,7 @@ def _space_coords(record: dict[str, Any]) -> tuple[Optional[str], Optional[str],
     # with is the one saved for the organization in the repo's URL.
     if provider_family(provider_id) == AZURE_DEVOPS and git_url:
         provider_id = credential_provider_id(git_url) or provider_id
-    key = record.get("repo_key") or repo_key(git_url)
+    key = canonical_repo_key(record.get("repo_key")) or repo_key(git_url)
     parsed = parse_repo(git_url)
     host = parsed[0] if parsed else None
     return provider_id, host, key
@@ -155,6 +160,12 @@ def repo_level(
         level = _map_level(provider_id, cached.get(key)) if key in cached else ladder.NONE
         if not recheck_denied or ladder.can_read(level):
             _log_level(provider_id, level, "hit")
+            return level
+        # An empty entry (no token, or nothing listed) is cheap to re-read, so
+        # only a real listing is held back by the minimum age.
+        age = cache.age_ms(cache_key)
+        if cached and age is not None and age < _RECHECK_MIN_AGE_MS:
+            _log_level(provider_id, level, "hit-recheck-too-soon")
             return level
         _log_level(provider_id, level, "hit-recheck")  # fall through to a fresh listing
 

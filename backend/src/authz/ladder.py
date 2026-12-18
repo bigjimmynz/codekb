@@ -87,7 +87,8 @@ def azure_devops_level(permissions: Any) -> str:
 
     ``ManagePermissions`` → admin, ``EditPolicies`` → maintain (enough to
     refresh and delete), ``GenericContribute`` → write (push only, like GitHub's
-    ``push``), ``GenericRead`` → read.
+    ``push``), ``GenericRead`` → read. The adapter doesn't evaluate
+    ``GenericContribute``, since write allows no more than read here.
     """
     if not isinstance(permissions, dict):
         return NONE

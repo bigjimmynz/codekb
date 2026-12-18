@@ -73,6 +73,19 @@ class RepoAccessCache:
             self._store.move_to_end(key)
             return value
 
+    def age_ms(self, key: CacheKey) -> Optional[float]:
+        """Milliseconds since ``key`` was stored, or ``None`` if it is absent or
+        expired. Doesn't change LRU order."""
+        now = time.monotonic() * 1000.0
+        with self._lock:
+            entry = self._store.get(key, _MISS)
+            if entry is _MISS:
+                return None
+            stored_at, _, max_age_ms = entry  # type: ignore[misc]
+            if now - stored_at > (max_age_ms if max_age_ms is not None else self._ttl_ms()):
+                return None
+            return now - stored_at
+
     def put(self, key: CacheKey, value: Any, max_age_ms: Optional[float] = None) -> None:
         """Store ``value``. ``max_age_ms`` keeps this entry for less than the
         configured age; it is capped at that age, never longer."""

@@ -1,13 +1,15 @@
 """Turn a git URL into a stable ``host/path`` key for permission matching.
 
 Both the space's URL and the provider's repo listing must produce the same key.
-Don't change the normalization without updating both sides.
+Don't change the normalization without updating both sides. The path is
+percent-decoded, so ``My%20Project`` and ``My Project`` give one key: Azure DevOps
+writes encoded names in its listing, and a user may paste either form.
 """
 
 from __future__ import annotations
 
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 
 def parse_repo(git_url: Optional[str]) -> Optional[tuple[str, str]]:
@@ -46,4 +48,10 @@ def repo_key(git_url: Optional[str]) -> Optional[str]:
     if parsed is None:
         return None
     host, path = parsed
-    return f"{host}/{path.lower()}"
+    return f"{host}/{unquote(path).lower()}"
+
+
+def canonical_repo_key(key: Optional[str]) -> Optional[str]:
+    """A stored ``repo_key`` in today's form. Keys saved before the path was
+    decoded may still hold percent-encoding; decoding is a no-op otherwise."""
+    return unquote(key).lower() if key else key

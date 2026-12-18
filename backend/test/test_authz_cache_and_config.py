@@ -39,6 +39,19 @@ def test_per_entry_max_age_is_shorter_and_capped_at_the_default():
         assert c.get(long_) is MISS
 
 
+def test_age_is_time_since_put_and_none_when_absent_or_expired():
+    c = RepoAccessCache(max_age_ms=10_000, maxsize=10)
+    key = build_key("sub", "github", "github.com")
+    clock = [100.0]
+    with patch("src.authz.cache.time.monotonic", side_effect=lambda: clock[0]):
+        assert c.age_ms(key) is None
+        c.put(key, {"a": 1})
+        clock[0] += 3
+        assert c.age_ms(key) == 3_000
+        clock[0] += 8  # 11 s after storing, past the 10 s max age
+        assert c.age_ms(key) is None
+
+
 def test_lru_eviction_at_capacity():
     c = RepoAccessCache(max_age_ms=10_000, maxsize=2)
     a = build_key("s", "github", "ha")

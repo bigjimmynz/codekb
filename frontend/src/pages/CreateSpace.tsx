@@ -230,6 +230,13 @@ export function canonicalizeGitUrl(url: string): string {
   if (path.toLowerCase().endsWith(".git")) path = path.slice(0, -4);
   path = path.replace(/^\/+|\/+$/g, "");
   if (!host || !path) return "";
+  // Compare decoded, as the server's repo_key does: `My%20Project` and
+  // `My Project` are the same Azure DevOps project.
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // malformed percent-encoding: compare it as written
+  }
   // Azure DevOps's short /{org}/_git/{repo} names the repo in the project of the
   // same name, and the server stores the full /{org}/{repo}/_git/{repo} form
   // (normalize_azure_devops_url), so compare in the full form.

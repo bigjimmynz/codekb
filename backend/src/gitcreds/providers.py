@@ -60,11 +60,10 @@ _ADO_ANONYMOUS_DESCRIPTOR = "System:PublicAccess"
 # maps to levels. Read needs no check: being listed proves it.
 _ADO_GIT_NAMESPACE = "2e9eb7ed-3c0a-47d4-87c1-0ffdd275fd87"
 _ADO_PERMISSIONS = {
-    "contribute": "GenericContribute",
     "edit_policies": "EditPolicies",
     "manage_permissions": "ManagePermissions",
 }
-# Evaluations per Has Permissions Batch request (3 per repo). Results are matched
+# Evaluations per Has Permissions Batch request (2 per repo). Results are matched
 # by token and bit, so a repo's evaluations may span two requests.
 _ADO_EVALUATIONS_PER_BATCH = 200
 
@@ -611,17 +610,34 @@ def _ado_expand_short_path(segments: list[str]) -> list[str]:
     return segments
 
 
+# Characters a URL path segment may hold unencoded (RFC 3986 pchar, less the
+# unreserved set, which ``quote`` never encodes).
+_PATH_SEGMENT_SAFE = "!$&'()*+,;=:@"
+
+
+def _encode_path_segment(segment: str) -> str:
+    """``segment`` percent-encoded once: a space or non-ASCII character pasted
+    from a project name is encoded, and an already-encoded one is unchanged."""
+    return quote(unquote(segment), safe=_PATH_SEGMENT_SAFE)
+
+
 def normalize_azure_devops_url(git_url: str) -> str:
-    """``git_url`` with a short ``/{org}/_git/{repo}`` path rewritten to the full
-    ``/{org}/{repo}/_git/{repo}`` form; anything else is returned unchanged.
+    """``git_url`` with its path percent-encoded and a short ``/{org}/_git/{repo}``
+    path rewritten to the full ``/{org}/{repo}/_git/{repo}`` form; other hosts and
+    already-normal URLs are returned unchanged.
 
     Applied to both the URL a user enters and the ``remoteUrl`` values in the repo
     listing, so their ``repo_key`` values match whichever form either side uses.
-    The scheme, user info and host are kept as they are.
+    Encoding matters for git: a raw space in the URL fails ``git ls-remote`` with
+    "Malformed input to a URL function". The scheme, user info and host are kept.
     """
     parts = urlparse((git_url or "").strip())
     if (parts.hostname or "").lower() != AZURE_DEVOPS_HOST:
         return git_url
+    encoded_path = "/".join(_encode_path_segment(s) for s in parts.path.split("/"))
+    if encoded_path != parts.path:
+        parts = parts._replace(path=encoded_path)
+        git_url = parts.geturl()
     segments = _ado_segments(git_url)
     expanded = _ado_expand_short_path(segments)
     if expanded is segments:
@@ -843,7 +859,9 @@ class AzureDevOpsProvider:
         self, token: str, host: Optional[str] = None, organization: Optional[str] = None
     ) -> dict[str, Any]:
         """Every repo in ``organization`` the token can see, mapped to permission
-        flags (``read``, ``contribute``, ``edit_policies``, ``manage_permissions``).
+        flags (``read``, ``edit_policies``, ``manage_permissions``). Contribute
+        isn't evaluated: it allows no more than read in CodeKB, and leaving it out
+        cuts a listing's permission requests by a third.
 
         Being listed proves read access. The other flags come from Has
         Permissions Batch; if that check fails for any reason, a 401 included,

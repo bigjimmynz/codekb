@@ -56,7 +56,9 @@ URL from the repository's **Clone** dialog,
 `https://dev.azure.com/{org}/{project}/_git/{repo}`; it works as is, including
 the `{org}@` before the host. For a repository in the project of the same name,
 the short `https://dev.azure.com/{org}/_git/{repo}` form also works, and is
-matched against existing spaces in its full form. The project page URL,
+matched against existing spaces in its full form. A project or repository name
+with a space or another special character works typed as is or percent-encoded
+(`My%20Project`), as the Clone dialog shows it. The project page URL,
 `https://dev.azure.com/{org}/{project}`, is not a repository URL, so CodeKB
 refuses it and asks for the Clone URL. Add each organization you use on the
 **Git credentials** page with its own token, scoped to that organization with

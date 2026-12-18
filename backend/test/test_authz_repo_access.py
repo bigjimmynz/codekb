@@ -524,7 +524,19 @@ def test_a_partial_listing_is_cached_only_briefly(partial, relists):
 OTHER_PRIVATE = {"git_url": "https://github.com/o/other.git", "visibility": "private"}
 
 
-def test_recheck_denied_relists_when_the_cached_listing_predates_the_repo():
+@pytest.fixture
+def clock(monkeypatch):
+    """A controllable monotonic clock for the access cache, in seconds."""
+    now = [1000.0]
+    monkeypatch.setattr("src.authz.cache.time.monotonic", lambda: now[0])
+
+    def advance(seconds):
+        now[0] += seconds
+
+    return advance
+
+
+def test_recheck_denied_relists_when_the_cached_listing_predates_the_repo(clock):
     # The cached listing was taken before o/r existed. A plain read stays
     # cache-only and denies; the create path asks the provider again, and the
     # fresh listing replaces the cached one.
@@ -537,6 +549,7 @@ def test_recheck_denied_relists_when_the_cached_listing_predates_the_repo():
             repo_access.can_read(ctx, PRIVATE)
         assert list_mock.call_count == 1
 
+        clock(61)  # the cached listing is now over a minute old
         repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
         assert list_mock.call_count == 2
 
@@ -544,13 +557,44 @@ def test_recheck_denied_relists_when_the_cached_listing_predates_the_repo():
         assert list_mock.call_count == 2
 
 
-def test_recheck_denied_still_denies_when_the_fresh_listing_lacks_the_repo():
+def test_recheck_denied_still_denies_when_the_fresh_listing_lacks_the_repo(clock):
     with gate(listed={"github.com/o/other": READ_PERM}) as (_, list_mock):
         ctx = _ctx()
         repo_access.can_read(ctx, OTHER_PRIVATE)
+        clock(61)
         with pytest.raises(ReadDenied):
             repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
         assert list_mock.call_count == 2
+
+
+def test_recheck_denied_does_not_relist_a_listing_under_a_minute_old(clock):
+    # Review point: each refused create relisted, and a large Azure DevOps
+    # organization takes seconds to list. A listing under a minute old is used.
+    with gate(listed={"github.com/o/other": READ_PERM}) as (_, list_mock):
+        ctx = _ctx()
+        repo_access.can_read(ctx, OTHER_PRIVATE)
+        clock(30)
+        for _ in range(3):
+            with pytest.raises(ReadDenied):
+                repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert list_mock.call_count == 1
+        clock(31)  # over a minute: the next refused create lists again
+        with pytest.raises(ReadDenied):
+            repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert list_mock.call_count == 2
+
+
+def test_recheck_denied_rereads_an_empty_entry_without_waiting(clock):
+    # No token cached as an empty entry: re-reading the store is cheap, so the
+    # minimum age doesn't apply (a token saved on another container is found).
+    store = FakeStore(token=None)
+    with gate(store=store, listed={"github.com/o/r": READ_PERM}) as (_, list_mock):
+        ctx = _ctx()
+        with pytest.raises(ReadDenied):
+            repo_access.can_read(ctx, PRIVATE)
+        store._token = "tok"
+        repo_access.can_read(ctx, PRIVATE, recheck_denied=True)
+        assert store.state_calls == 2
 
 
 def test_recheck_denied_lists_once_on_a_cold_cache():

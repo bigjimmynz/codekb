@@ -21,6 +21,7 @@ from src.core.logging_utils import ConfigurationError
 
 from src.authz import ladder
 from src.authz.repo_access import _map_level
+from src.authz.repo_key import canonical_repo_key, repo_key
 from src.gitcreds import providers
 from src.gitcreds.providers import (
     AzureDevOpsProvider,
@@ -459,8 +460,9 @@ def test_a_missing_batch_result_falls_back_to_read_only():
     assert all(_map_level("azure_devops", v) == ladder.READ for v in repos.values())
 
 
-def test_read_is_not_evaluated():
-    # Being listed proves read access, so only the three write-level bits are asked.
+def test_only_the_bits_that_allow_writes_are_evaluated():
+    # Being listed proves read access, and Contribute allows no more than read
+    # in CodeKB, so only Edit policies and Manage permissions are asked.
     with _config():
         with (
             patch("httpx.get", side_effect=_fake_get()),
@@ -468,8 +470,54 @@ def test_read_is_not_evaluated():
         ):
             list_accessible_repos("azure_devops", "tok", organization=ORG)
     asked = [e["permissions"] for e in post.call_args.kwargs["json"]["evaluations"]]
-    assert sorted(set(asked)) == [4, 2048, 8192]
-    assert len(asked) == 3 * len(_REPOS["value"])
+    assert sorted(set(asked)) == [2048, 8192]
+    assert len(asked) == 2 * len(_REPOS["value"])
+
+
+# ── percent-encoded names (a project name with a space) ──────────────────────
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        f"https://dev.azure.com/{ORG}/My Project/_git/infra",
+        f"https://dev.azure.com/{ORG}/My%20Project/_git/infra",
+        f"https://{ORG}@dev.azure.com/{ORG}/My%20Project/_git/infra",
+    ],
+)
+def test_a_project_name_with_a_space_is_stored_encoded(_allow_dev_azure, typed):
+    # git rejects a raw space ("Malformed input to a URL function"), so the
+    # stored URL, which is also the one cloned, is encoded either way.
+    assert validate_git_url(typed) == f"https://dev.azure.com/{ORG}/My%20Project/_git/infra"
+
+
+def test_a_non_ascii_name_is_encoded_once(_allow_dev_azure):
+    typed = f"https://dev.azure.com/{ORG}/Équipe/_git/données"
+    stored = validate_git_url(typed)
+    assert stored == f"https://dev.azure.com/{ORG}/%C3%89quipe/_git/donn%C3%A9es"
+    assert validate_git_url(stored) == stored
+
+
+def test_a_decoded_url_matches_the_encoded_listing_key(_allow_dev_azure):
+    # Review repro: the listing's remoteUrl is encoded; the user pasted the
+    # decoded name. Both must give one repo_key, or the space is refused.
+    page = {
+        "value": [
+            {
+                "remoteUrl": f"https://{ORG}@dev.azure.com/{ORG}/My%20Project/_git/infra",
+                "id": "r1",
+                "project": {"id": "p1"},
+            }
+        ]
+    }
+    with _config(), patch("httpx.get", return_value=_Resp(200, page)):
+        with patch.object(AzureDevOpsProvider, "_permission_bits", return_value=None):
+            listed = list_accessible_repos("azure_devops", "tok", organization=ORG)  # nosec B106
+    stored = validate_git_url(f"https://dev.azure.com/{ORG}/My Project/_git/infra")
+    assert repo_key(stored) in listed
+    # A key stored by an earlier build, still encoded, is read in today's form.
+    old_key = f"dev.azure.com/{ORG}/my%20project/_git/infra"
+    assert canonical_repo_key(old_key) in listed
 
 
 def test_non_json_repository_list_is_a_provider_error_not_a_bad_token():
