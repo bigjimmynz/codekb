@@ -209,6 +209,8 @@ const llmEnvironment = envFromShell(llmEnvVarNames);
 // backend validates the values at startup. Names mirror backend/src/core/config.py.
 const gitCredentialsEnvironment = envFromShell([
   "CODEKB_GIT_CREDENTIALS_PROVIDERS",
+  // Optional Azure DevOps organization allowlist.
+  "CODEKB_AZURE_DEVOPS_ORGANIZATIONS",
 ]);
 
 const stageConfig = getEnvConfig(stage);

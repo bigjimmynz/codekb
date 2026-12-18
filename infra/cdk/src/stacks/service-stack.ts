@@ -101,8 +101,8 @@ export interface ServiceStackProps extends cdk.StackProps {
   /** Comma/space-separated Git host allowlist (SSRF hardening). */
   allowedGitHosts?: string;
   /**
-   * Git credential provider settings (CODEKB_GIT_CREDENTIALS_PROVIDERS) to set
-   * on the container as-is. Unset names are omitted, so the backend's defaults
+   * Git credential provider settings (CODEKB_GIT_CREDENTIALS_PROVIDERS,
+   * CODEKB_AZURE_DEVOPS_ORGANIZATIONS) to set on the container as-is. Unset names are omitted, so the backend's defaults
    * apply. Default: none.
    */
   gitCredentialsEnvironment?: Record<string, string>;

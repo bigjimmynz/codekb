@@ -63,7 +63,8 @@
 #   Git credential providers (passed to the service when set). Enabling a
 #   provider other than GitHub usually means adding its host to the allowlist:
 #   CODEKB_GIT_CREDENTIALS_PROVIDERS (default "github"; e.g. "github gitlab"),
-#   CODEKB_ALLOWED_GIT_HOSTS (replaces the stage default, e.g. "github.com gitlab.com").
+#   CODEKB_ALLOWED_GIT_HOSTS (replaces the stage default, e.g. "github.com gitlab.com"),
+#   CODEKB_AZURE_DEVOPS_ORGANIZATIONS (Azure DevOps organizations users may add).
 #
 # Usage (from anywhere; the script locates infra/cdk itself):
 #     export AWS_PROFILE=<your-profile>
